@@ -300,11 +300,11 @@ function buildLevel(){
 function mkBot(x,y){ return {x:x+6,y:y+10,w:36,h:38,vx:55,dir:1,hp:2,cool:0,dead:false,minX:x-110,maxX:x+110}; }
 
 /* ---------- state ---------- */
-var player, bullets, ebullets, camX, score, running=false, paused=false, won=false, over=false, keys={}, touch={}, pad={};
+var player, bullets, ebullets, camX, camY, score, running=false, paused=false, won=false, over=false, keys={}, touch={}, pad={};
 function reset(){
   buildLevel();
   player={x:10*TILE,y:5*TILE-46,w:30,h:46,vx:0,vy:0,face:1,onGround:false,health:100,hasKey:false,hurt:0,fireCool:0};
-  bullets=[]; ebullets=[]; camX=0; score=0; won=false; over=false; paused=false;
+  bullets=[]; ebullets=[]; camX=0; camY=0; score=0; won=false; over=false; paused=false;
   updateHUD();
 }
 function updateHUD(){
@@ -495,6 +495,9 @@ function step(dt){
   var target=p.x+p.w/2-W/2;
   var maxCam=LEVEL_W*TILE-W;
   camX=Math.max(0,Math.min(maxCam,target));
+  var targetY=p.y+p.h/2-H/2;
+  var maxCamY=Math.max(0,LEVEL_H*TILE-H);
+  camY=Math.max(0,Math.min(maxCamY,targetY));
   updateHUD();
 }
 function hurt(n){
@@ -515,33 +518,33 @@ function draw(){
   /* tiles */
   solids.forEach(function(s){
     var x=s.x-camX; if(x<-TILE||x>W) return;
-    ctx.fillStyle=s.plat?'#ffb400':'#2e4a67'; ctx.fillRect(x,s.y,s.w,s.h);
-    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(x,s.y,s.w,5);
-    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(x,s.y+s.h-6,s.w,6);
+    ctx.fillStyle=s.plat?'#ffb400':'#2e4a67'; ctx.fillRect(x,s.y-camY,s.w,s.h);
+    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(x,s.y-camY,s.w,5);
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(x,s.y-camY+s.h-6,s.w,6);
   });
   /* door */
   if(door){ var dx=door.x-camX;
-    ctx.fillStyle=player&&player.hasKey?'#0a7a42':'#7a1622'; ctx.fillRect(dx,door.y,door.w,door.h);
+    ctx.fillStyle=player&&player.hasKey?'#0a7a42':'#7a1622'; ctx.fillRect(dx,door.y-camY,door.w,door.h);
     ctx.fillStyle='#fff'; ctx.font='bold 11px monospace'; ctx.textAlign='center';
-    ctx.fillText(player&&player.hasKey?'OPEN':'EXIT',dx+door.w/2,door.y+20); ctx.textAlign='left';
+    ctx.fillText(player&&player.hasKey?'OPEN':'EXIT',dx+door.w/2,door.y-camY+20); ctx.textAlign='left';
   }
   /* pickups */
   pickups.forEach(function(pk){ if(pk.taken) return; var x=pk.x-camX; if(x<-60||x>W) return;
-    if(pk.type==='key'){ ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y,pk.w,pk.h); ctx.fillStyle='#fff'; ctx.fillRect(x+5,pk.y+5,8,12); }
-    else { ctx.fillStyle='#e8f4ff'; ctx.fillRect(x,pk.y,pk.w,pk.h); ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y+4,pk.w,7); ctx.fillStyle='#111'; ctx.font='bold 9px monospace'; ctx.fillText('POP',x+1,pk.y+24); }
+    if(pk.type==='key'){ ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y-camY,pk.w,pk.h); ctx.fillStyle='#fff'; ctx.fillRect(x+5,pk.y-camY+5,8,12); }
+    else { ctx.fillStyle='#e8f4ff'; ctx.fillRect(x,pk.y-camY,pk.w,pk.h); ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y-camY+4,pk.w,7); ctx.fillStyle='#111'; ctx.font='bold 9px monospace'; ctx.fillText('POP',x+1,pk.y-camY+24); }
   });
   /* bots */
   bots.forEach(function(b){ if(b.dead) return; var x=b.x-camX; if(x<-80||x>W) return;
-    ctx.fillStyle='#8b98a8'; ctx.fillRect(x,b.y,b.w,b.h);
-    ctx.fillStyle='#26303c'; ctx.fillRect(x+4,b.y+26,b.w-8,12);
-    ctx.fillStyle='#e10600'; ctx.fillRect(x+(b.dir>0?22:6),b.y+8,8,8);
-    ctx.fillStyle='#ffb400'; ctx.fillRect(x+13,b.y-8,10,8);
+    ctx.fillStyle='#8b98a8'; ctx.fillRect(x,b.y-camY,b.w,b.h);
+    ctx.fillStyle='#26303c'; ctx.fillRect(x+4,b.y-camY+26,b.w-8,12);
+    ctx.fillStyle='#e10600'; ctx.fillRect(x+(b.dir>0?22:6),b.y-camY+8,8,8);
+    ctx.fillStyle='#ffb400'; ctx.fillRect(x+13,b.y-camY-8,10,8);
   });
   /* bullets */
-  ctx.fillStyle='#ffe45e'; bullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y,b.w,b.h); });
-  ctx.fillStyle='#ff5a4e'; ebullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y,b.w,b.h); });
+  ctx.fillStyle='#ffe45e'; bullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y-camY,b.w,b.h); });
+  ctx.fillStyle='#ff5a4e'; ebullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y-camY,b.w,b.h); });
   /* player */
-  if(player){ var px=player.x-camX, py=player.y;
+  if(player){ var px=player.x-camX, py=player.y-camY;
     if(!(player.hurt>0 && Math.floor(performance.now()/90)%2===0)){
       ctx.fillStyle='#1c4fd6'; ctx.fillRect(px+4,py+26,9,20); ctx.fillRect(px+17,py+26,9,20); /* legs */
       ctx.fillStyle='#e8e8e8'; ctx.fillRect(px+2,py+10,26,18); /* shirt */
