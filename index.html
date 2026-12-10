@@ -83,9 +83,19 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 .price strong{font-family:Bungee,sans-serif;font-size:42px;color:var(--good)}
 .filebox{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--panel2)}
 .filebox input{max-width:100%}
-#dosStage{width:100%;min-height:320px;background:#000;border-radius:10px;overflow:hidden;margin-top:12px}
-#dosStage:empty{display:none}
-#dosStage canvas{width:100%;height:auto;display:block}
+#dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3}
+#dosStage.active{display:block}
+#dosStage canvas{width:100%!important;height:100%!important;object-fit:contain;display:block;background:#000}
+#dosBar{position:absolute;top:10px;right:10px;z-index:6;display:none;gap:8px}
+#dosBar.show{display:flex}
+#dosBar .btn{padding:7px 12px;font-size:13px}
+.library{list-style:none;margin:10px 0 0;padding:0}
+.library li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.library .lib-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.library .lib-name small{color:var(--muted);display:block;font-size:12px}
+.library .lib-actions{display:flex;gap:6px;flex:none}
+.lib-play{font-family:Bungee,sans-serif!important;background:var(--accent)!important;color:#fff!important;border:2px solid #111!important;box-shadow:3px 3px 0 #111!important;padding:10px 18px!important;font-size:15px!important;letter-spacing:.04em;text-transform:uppercase;border-radius:8px}
+.lib-play:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111!important}
 .note{font-size:13px;color:var(--muted);line-height:1.5}
 .notice{margin-top:14px;background:#fff3cd;border:2px solid #8a6d00;color:#3d2e00;border-radius:14px;padding:16px 18px}
 @media (prefers-color-scheme: dark){.notice{background:#2e2503;border-color:var(--accent2);color:#ffe9a8}}
@@ -144,6 +154,8 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
           <button class="tbtn" data-k="jump" aria-label="Jump">▲</button>
         </div>
       </div>
+      <div id="dosStage" hidden></div>
+      <div id="dosBar"><button class="btn ghost small" id="dosSwitchBtn" type="button">Switch game</button><button class="btn ghost small" id="dosFsBtn" type="button">⛶ Fullscreen</button></div>
     </div>
   </div>
 
@@ -168,8 +180,8 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
       <p><strong>You do not need a different app for each game, and you don't need to ask for a rebuild.</strong> This is the add-file spot you asked for. It is a general DOSBox loader: give it a <strong>.zip</strong> of any DOS game and it runs that game right here, fullscreen. Load a different zip and it simply replaces the game that's running — one game at a time, as many times as you like.</p>
       <div class="steps">
         <div class="step"><b>Step 1 — Get the zip</b><span>Download or buy the game and keep its .zip on your phone (for example in Downloads). Don't unzip it yourself.</span></div>
-        <div class="step"><b>Step 2 — Add it here</b><span>Tap <em>Choose file</em> below (or drag the zip onto the box) and pick that .zip. It starts in DOSBox in this panel.</span></div>
-        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> above. To switch games, just add another zip.</span></div>
+        <div class="step"><b>Step 2 — Add it here</b><span>Tap <em>Choose file</em> below (or drag the zip onto the box) and pick that .zip. It loads into the main player window above, replacing Neon City, and plays there.</span></div>
+        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> — the DOS game fills the whole screen. To switch games, tap <em>Switch game</em> in the player window, or pick another zip below.</span></div>
       </div>
       <table class="map">
         <tr><th>What you want to add</th><th>What to load</th></tr>
@@ -184,11 +196,16 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         <div class="added" id="addedBox" hidden>
           <h3>Added this session</h3>
           <ul id="addedList"></ul>
-          <p class="note" style="margin:6px 0 0">This list is just a reminder for this visit. The page can't keep your game files — keep the zips in your phone's Downloads / Drive and re-add the one you want whenever you play. That's also why there's no “library” to fill up or break.</p>
+          <p class="note" style="margin:6px 0 0">Games added this visit. Games you load are also saved in Your games below, so you can play them again without re-picking the zip.</p>
           <div style="margin-top:10px"><button class="btn ghost small" id="loadAnotherBtn" type="button">Add / switch to another game</button></div>
         </div>
       </div>
-      <div id="dosStage"></div>
+      <div class="added" id="libraryBox">
+        <h3>Your games — saved on this phone</h3>
+        <ul class="library" id="libraryList"></ul>
+        <p class="note" id="libraryNote">No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only — not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser's storage, the list empties and you can add games again from Downloads.</p>
+        <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Closing the tab in the middle of a level without saving can lose that unsaved progress.</p>
+      </div>
       <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
     </div>
   </section>
@@ -764,15 +781,149 @@ document.addEventListener('fullscreenchange',function(){
 
 /* mode toggle + DOS loader */
 var dosLoaded=false;
+var dosActive=false;
+function showDosInStage(){
+  dosActive=true; running=false; paused=false;
+  try{ stopMusic(); }catch(e){}
+  document.getElementById('game').style.display='none';
+  overlay.hidden=true;
+  document.getElementById('hud').style.display='none';
+  document.getElementById('touchControls').hidden=true;
+  var el=document.getElementById('dosStage');
+  el.hidden=false; el.classList.add('active');
+  document.getElementById('dosBar').classList.add('show');
+  document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'});
+  say('DOS game is now playing in the main player window \u2014 it replaced Neon City. Tap Go fullscreen to fill the screen.');
+}
+function showBuiltInGame(){
+  try{ if(dosCi && typeof dosCi.exit==='function') dosCi.exit(); }catch(e){}
+  dosCi=null; dosActive=false; running=false; paused=false;
+  try{ stopMusic(); }catch(e){}
+  var el=document.getElementById('dosStage');
+  el.classList.remove('active'); el.hidden=true; el.innerHTML='';
+  document.getElementById('dosBar').classList.remove('show');
+  document.getElementById('game').style.display='';
+  showOverlay('READY?','Blast the patrol bots, grab the red keycard, and reach the exit door. Connect a Bluetooth controller and press any button \u2014 the touch controls hide themselves.');
+  say('Back to the built-in Neon City game. Tap Play to start it, or Add a game (DOS) to switch back to a DOS game.');
+}
 document.getElementById('modeGame').addEventListener('click',function(){
   this.setAttribute('aria-pressed','true'); document.getElementById('modeDos').setAttribute('aria-pressed','false');
   document.getElementById('dosPanel').hidden=true;
+  showBuiltInGame();
 });
+document.getElementById('dosSwitchBtn').addEventListener('click',function(){
+  document.getElementById('modeDos').click();
+});
+document.getElementById('dosFsBtn').addEventListener('click',function(){ goFullscreen(); });
 document.getElementById('modeDos').addEventListener('click',function(){
   this.setAttribute('aria-pressed','true'); document.getElementById('modeGame').setAttribute('aria-pressed','false');
   document.getElementById('dosPanel').hidden=false;
   document.getElementById('dosPanel').scrollIntoView({behavior:'smooth',block:'start'});
 });
+/* ---------- Game library: remember loaded zips in this browser only ---------- */
+/* Stored in IndexedDB on this phone only — never on GitHub or in the cloud.
+   If IndexedDB is unavailable or the browser storage is cleared, the library
+   is simply empty and the file picker below still works. */
+var LIB_DB='duke-player-library', LIB_STORE='games';
+function openLibraryDb(){
+  return new Promise(function(res,rej){
+    if(!('indexedDB' in window)){ rej(new Error('IndexedDB is not available in this browser.')); return; }
+    var req=indexedDB.open(LIB_DB,1);
+    req.onupgradeneeded=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains(LIB_STORE)) db.createObjectStore(LIB_STORE,{keyPath:'name'});
+    };
+    req.onsuccess=function(){ res(req.result); };
+    req.onerror=function(){ rej(req.error||new Error('Could not open the game library.')); };
+  });
+}
+/* Friendly display names: the library shows just a game name, never a file name. */
+function friendlyDosName(fileName, exeName){
+  var exe=(exeName||'').toUpperCase();
+  var base=(fileName||'').toLowerCase();
+  if(/DN1\.EXE/.test(exe) || /(^|[^a-z0-9])dn1([^a-z0-9]|$)/.test(base) || /(^|[^a-z0-9])duke1([^a-z0-9]|$)/.test(base)) return 'Duke Nukem \u2014 Shrapnel City';
+  if(/DN2\.EXE/.test(exe) || /(^|[^a-z0-9])dn2([^a-z0-9]|$)/.test(base)) return 'Duke Nukem \u2014 Mission: Moonbase';
+  if(/DN3\.EXE/.test(exe) || /(^|[^a-z0-9])dn3([^a-z0-9]|$)/.test(base)) return 'Duke Nukem \u2014 Trapped in the Future';
+  if(/DUKE3D/.test(exe) || /duke3d/.test(base)) return 'Duke Nukem 3D';
+  if(/DUKE2/.test(exe) || /duke-?nukem-?2/.test(base)) return 'Duke Nukem 2';
+  var name=(fileName||'game').replace(/\.[^.]+$/, '');
+  name=name.replace(/[_\-.]+/g,' ').replace(/\s+v?\d+(\.\d+)*\s*$/i,'').replace(/\s+(shareware|full|version|v\d+)\s*$/i,'').trim();
+  name=name.replace(/\b\w/g,function(c){ return c.toUpperCase(); });
+  return name || 'DOS Game';
+}
+/* Short folder name used as the persistent DOSBox folder for a game. */
+function dosSlug(fileName){
+  var s=(fileName||'game').replace(/\.[^.]+$/,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  return s ? s.slice(0,24) : 'game';
+}
+function saveGameToLibrary(file, exeName, displayName){
+  return openLibraryDb().then(function(db){
+    return new Promise(function(res,rej){
+      try{
+        var tx=db.transaction(LIB_STORE,'readwrite');
+        var req=tx.objectStore(LIB_STORE).put({name:file.name,size:file.size||0,exe:exeName||'',displayName:displayName||friendlyDosName(file.name,exeName),addedAt:Date.now(),file:file});
+        req.onsuccess=function(){ res(); };
+        req.onerror=function(){ rej(req.error||new Error('Could not save the game.')); };
+      }catch(e){ rej(e); }
+    });
+  }).then(function(){ renderLibrary(); }).catch(function(e){ console.warn('Game library save failed:',e); });
+}
+function loadLibraryGames(){
+  return openLibraryDb().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(LIB_STORE,'readonly');
+      var req=tx.objectStore(LIB_STORE).getAll();
+      req.onsuccess=function(){ res(req.result||[]); };
+      req.onerror=function(){ rej(req.error||new Error('Could not read the game library.')); };
+    });
+  });
+}
+function removeGameFromLibrary(name){
+  openLibraryDb().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(LIB_STORE,'readwrite');
+      var req=tx.objectStore(LIB_STORE).delete(name);
+      req.onsuccess=function(){ res(); };
+      req.onerror=function(){ rej(req.error||new Error('Could not remove the game.')); };
+    });
+  }).then(function(){ renderLibrary(); }).catch(function(e){ console.warn('Game library remove failed:',e); });
+}
+function renderLibrary(){
+  var list=document.getElementById('libraryList');
+  var note=document.getElementById('libraryNote');
+  if(!list) return;
+  loadLibraryGames().then(function(games){
+    list.innerHTML='';
+    if(!games.length){
+      if(note) note.textContent='No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only \u2014 not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser\u2019s storage, the list empties and you can add games again from Downloads.';
+      return;
+    }
+    if(note) note.textContent='Saved in this browser on this phone only \u2014 not on GitHub or in the cloud. Tap Play to start a game again.';
+    games.sort(function(a,b){ return (b.addedAt||0)-(a.addedAt||0); });
+    games.forEach(function(g){
+      var li=document.createElement('li');
+      var nm=document.createElement('span'); nm.className='lib-name';
+      nm.textContent=g.displayName||friendlyDosName(g.name,g.exe);
+      var acts=document.createElement('span'); acts.className='lib-actions';
+      var play=document.createElement('button'); play.className='btn lib-play'; play.type='button'; play.textContent='\u25b6 Play';
+      play.addEventListener('click',function(){
+        var file=g.file;
+        if(!file) return;
+        if(!(file instanceof File)) file=new File([file], g.name, {type:'application/zip'});
+        document.getElementById('dosPanel').hidden=true;
+        loadDosFile(file);
+      });
+      var rm=document.createElement('button'); rm.className='btn ghost small'; rm.type='button'; rm.textContent='\u2715'; rm.setAttribute('aria-label','Remove '+(g.displayName||friendlyDosName(g.name,g.exe)));
+      rm.addEventListener('click',function(){ removeGameFromLibrary(g.name); });
+      acts.appendChild(play); acts.appendChild(rm);
+      li.appendChild(nm); li.appendChild(acts);
+      list.appendChild(li);
+    });
+  }).catch(function(){
+    list.innerHTML='';
+    if(note) note.textContent='The game library is not available in this browser \u2014 the file picker above still works.';
+  });
+}
 var addedGames=[];
 function noteAdded(name){
   if(addedGames.indexOf(name)<0) addedGames.push(name);
@@ -780,7 +931,7 @@ function noteAdded(name){
   box.hidden=false; list.innerHTML='';
   addedGames.forEach(function(n){
     var li=document.createElement('li');
-    li.textContent=n+(n===name?' — running now':'');
+    li.textContent=friendlyDosName(n,'')+(n===name?' \u2014 running now':'');
     list.appendChild(li);
   });
 }
@@ -876,16 +1027,29 @@ async function listZipEntriesWithZipJs(blob){
     return entries.map(function(e){ return e.filename; }).filter(function(n){ return n && n.charAt(n.length-1)!=='/'; });
   }finally{ try{ await reader.close(); }catch(e){} }
 }
-function startDosGame(st, fileName, zipUrl, cmds, note){
+function startDosGame(st, fileName, zipUrl, cmds, note, persistDir){
   return new Promise(function(resolve, reject){
     loadScriptOnce(JSDOS_URL).then(function(){
       if(typeof Dos==='undefined'){ reject(new Error('DOSBox (js-dos) could not be loaded.')); return; }
+      try{ if(dosCi && typeof dosCi.exit==='function') dosCi.exit(); }catch(e){}
+      dosCi=null;
       var el=document.getElementById('dosStage'); el.innerHTML='';
       var cv=document.createElement('canvas'); cv.id='dosCanvas'; cv.width=640; cv.height=400;
       el.appendChild(cv);
+      var fsTried=false;
+      el.addEventListener('pointerdown',function(){
+        if(!fsTried){ fsTried=true; if(dosActive && !document.fullscreenElement){ try{ goFullscreen(); }catch(e){} } }
+      });
       Dos(cv,{wdosboxUrl:JSDOS_WDOSBOX_URL}).ready(function(fs,main){
-        fs.extract(zipUrl).then(function(){
-          st.textContent=note+' Tap the DOS screen once so it captures your keyboard / controller keys, then go fullscreen with the button above.';
+        /* Persistence (js-dos 6.22 docs): the DOSBox filesystem is in-memory and
+           is lost on reload — UNLESS the archive is extracted into a folder
+           other than the root '/'. Such a folder is synced to IndexedDB, so
+           files the game creates (in-game saves, config) survive a reload.
+           So every game gets its own persistent folder, e.g. '/dn1'. */
+        var extractPromise=persistDir ? fs.extract(zipUrl,'/'+persistDir) : fs.extract(zipUrl);
+        extractPromise.then(function(){
+          showDosInStage();
+          st.textContent=note+' The DOS game is playing in the main player window. Tap the DOS screen once so it captures your keyboard / controller keys, then go fullscreen with the button above.';
           dosLoaded=true; noteAdded(fileName);
           return main(cmds);
         }).then(function(ci){ dosCi=ci; resolve(ci); }).catch(function(e){
@@ -895,10 +1059,11 @@ function startDosGame(st, fileName, zipUrl, cmds, note){
     }).catch(reject);
   });
 }
-function cmdsForExe(exe){
+function cmdsForExe(exe, baseDir){
   var dir=exe.indexOf('/')>=0 ? exe.slice(0,exe.lastIndexOf('/')) : '';
   var file=dosBase(exe);
-  return dir ? ['-c','cd '+dir.replace(/\//g,'\\'),'-c',file] : ['-c',file];
+  var target=baseDir ? baseDir+(dir ? '\\'+dir.replace(/\//g,'\\') : '') : dir.replace(/\//g,'\\');
+  return target ? ['-c','cd '+target,'-c',file] : ['-c',file];
 }
 async function loadDosFile(f){
   var st=document.getElementById('dosStatus');
@@ -922,8 +1087,10 @@ async function loadDosFile(f){
       var outerExe=pickDosExe(outerNames);
       if(!outerExe) throw new Error('No game program (.EXE, .BAT or .COM) was found inside \u201c'+f.name+'\u201d.');
       var rawUrl=URL.createObjectURL(f);
-      await startDosGame(st, f.name, rawUrl, cmdsForExe(outerExe),
-        'Running \u201c'+f.name+'\u201d ('+dosBase(outerExe)+') in DOSBox \u2014 it replaced whatever was loaded before.');
+      var slug0=dosSlug(f.name);
+      await startDosGame(st, f.name, rawUrl, cmdsForExe(outerExe, slug0),
+        'Running \u201c'+f.name+'\u201d ('+dosBase(outerExe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slug0);
+      await saveGameToLibrary(f, dosBase(outerExe), friendlyDosName(f.name, dosBase(outerExe)));
       return;
     }
     var flat=await flattenDosZip(zip);
@@ -939,8 +1106,10 @@ async function loadDosFile(f){
       }
       var blob=await out.generateAsync({type:'blob'});
       var url=URL.createObjectURL(blob);
-      await startDosGame(st, f.name, url, cmdsForExe(exe),
-        'Running \u201c'+f.name+'\u201d ('+dosBase(exe)+') in DOSBox \u2014 it replaced whatever was loaded before.');
+      var slugA=dosSlug(f.name);
+      await startDosGame(st, f.name, url, cmdsForExe(exe, slugA),
+        'Running \u201c'+f.name+'\u201d ('+dosBase(exe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slugA);
+      await saveGameToLibrary(f, dosBase(exe), friendlyDosName(f.name, dosBase(exe)));
       return;
     }
     if(flat.unreadableNested.length){
@@ -966,9 +1135,11 @@ async function loadDosFile(f){
       var unpackCmd=hasUnzip
         ? 'UNZIP.EXE -o -q '+dosBase(nestedName)+' -d '+sub
         : 'PKUNZIP.EXE -o '+dosBase(nestedName)+' '+sub+'\\';
-      var cmds=['-c',unpackCmd,'-c','cd '+sub,'-c',dosBase(innerExe)];
+      var slugB=dosSlug(f.name);
+      var cmds=['-c','cd '+slugB,'-c',unpackCmd,'-c','cd '+sub,'-c',dosBase(innerExe)];
       await startDosGame(st, f.name, rawUrl2, cmds,
-        'Found '+dosBase(innerExe)+' inside '+dosBase(nestedName)+' \u2014 unpacking it in DOSBox and running it. It replaced whatever was loaded before.');
+        'Found '+dosBase(innerExe)+' inside '+dosBase(nestedName)+' \u2014 unpacking it in DOSBox and running it. It replaced whatever was loaded before.', slugB);
+      await saveGameToLibrary(f, dosBase(innerExe), friendlyDosName(f.name, dosBase(innerExe)));
       return;
     }
     st.textContent='No game program (.EXE, .BAT or .COM) was found inside \u201c'+f.name+'\u201d. '+
@@ -1002,7 +1173,7 @@ document.getElementById('backupBtn').addEventListener('click',function(){
 });
 
 /* init */
-reset(); running=false; applyTouchVisibility();
+reset(); running=false; applyTouchVisibility(); renderLibrary();
 if(navigator.getGamepads){ var gps=navigator.getGamepads(); for(var i=0;i<gps.length;i++){ if(gps[i]){ padConnected=true; document.getElementById('padDot').className='dot on'; document.getElementById('padStatus').textContent='Gamepad: '+gps[i].id.slice(0,34); applyTouchVisibility(); break; } } }
 requestAnimationFrame(loop);
 })();
