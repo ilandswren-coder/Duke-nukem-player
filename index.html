@@ -155,7 +155,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         </div>
       </div>
       <div id="dosStage" hidden></div>
-      <div id="dosBar"><button class="btn ghost small" id="dosSwitchBtn" type="button">Switch game</button><button class="btn ghost small" id="dosFsBtn" type="button">⛶ Fullscreen</button></div>
+      <div id="dosBar"><button class="btn ghost small" id="dosSaveBtn" type="button">Save</button><button class="btn ghost small" id="dosSwitchBtn" type="button">Switch game</button><button class="btn ghost small" id="dosFsBtn" type="button">⛶ Fullscreen</button></div>
     </div>
   </div>
 
@@ -204,7 +204,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         <h3>Your games — saved on this phone</h3>
         <ul class="library" id="libraryList"></ul>
         <p class="note" id="libraryNote">No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only — not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser's storage, the list empties and you can add games again from Downloads.</p>
-        <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Closing the tab in the middle of a level without saving can lose that unsaved progress.</p>
+        <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Tap <strong>Save</strong> in the player window any time to save your progress on this phone right away; the game also saves itself automatically every few seconds while you play. Closing the tab in the middle of a level without saving in the game can lose that unsaved progress.</p>
       </div>
       <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
     </div>
@@ -341,11 +341,11 @@ var MAP=[
 "..........P......#####.............B..........=====..........B..................",
 "###############..........##################...........##################........",
 "................................................................................",
-"...........................................K....................................",
+"....................................=====..K................=====...............",
 ".........................................#####..........B...........S..........",
 ".....B...........=====..........#################..........#############........",
 "#################..........########.............................................................",
-"................................................................................",
+"..............................=====.......................=====.................",
 ".............................B....................=====..........B............D.",
 "==========..........##################..........##########..........############",
 "................................................................................"];
@@ -488,8 +488,8 @@ function step(dt){
   var SPEED=250, p=player;
   p.vx = left?-SPEED:(right?SPEED:0);
   if(left) p.face=-1; if(right) p.face=1;
-  p.vy+=1500*dt; if(p.vy>820)p.vy=820;
-  if(jump&&p.onGround){ p.vy=-640; beep(300,0.09,'square',0.05); }
+  p.vy+=1400*dt; if(p.vy>820)p.vy=820;
+  if(jump&&p.onGround){ p.vy=-780; beep(300,0.09,'square',0.05); }
   moveBody(p,dt);
   /* world floor */
   var floorY=15*TILE;
@@ -796,6 +796,7 @@ function showDosInStage(){
   say('DOS game is now playing in the main player window \u2014 it replaced Neon City. Tap Go fullscreen to fill the screen.');
 }
 function showBuiltInGame(){
+  try{ if(currentDosFs && typeof currentDosFs.syncFs==='function') currentDosFs.syncFs(); }catch(e){}
   try{ if(dosCi && typeof dosCi.exit==='function') dosCi.exit(); }catch(e){}
   dosCi=null; dosActive=false; running=false; paused=false;
   try{ stopMusic(); }catch(e){}
@@ -815,6 +816,27 @@ document.getElementById('dosSwitchBtn').addEventListener('click',function(){
   document.getElementById('modeDos').click();
 });
 document.getElementById('dosFsBtn').addEventListener('click',function(){ goFullscreen(); });
+/* Explicit save: js-dos 6.22 has no saveState()/persist()/fsReadFile() on its
+   CommandInterface (those are js-dos 8.x APIs). What 6.22 DOES have is
+   DosFS.syncFs(), which writes the DOSBox filesystem to IndexedDB - and
+   DosFS already calls it automatically every ~5 seconds while playing, when
+   the emulator pauses, and when it exits. This button forces that same sync
+   right now, so an in-game save (e.g. Duke's hallway saves) is written to
+   this phone immediately instead of waiting for the next automatic sync. */
+document.getElementById('dosSaveBtn').addEventListener('click',function(){
+  if(!dosActive || !currentDosFs || typeof currentDosFs.syncFs!=='function'){
+    say('No DOS game running to save yet.');
+    return;
+  }
+  try{
+    var r=currentDosFs.syncFs();
+    if(r && r.then) r.then(function(){ say('Progress saved on this phone.'); }).catch(function(){ say('Save did not finish - try again in a moment.'); });
+    else say('Progress saved on this phone.');
+  }catch(e){ say('Save did not finish - try again in a moment.'); }
+});
+window.addEventListener('pagehide',function(){
+  try{ if(dosActive && currentDosFs && typeof currentDosFs.syncFs==='function') currentDosFs.syncFs(); }catch(e){}
+});
 document.getElementById('modeDos').addEventListener('click',function(){
   this.setAttribute('aria-pressed','true'); document.getElementById('modeGame').setAttribute('aria-pressed','false');
   document.getElementById('dosPanel').hidden=false;
@@ -948,6 +970,7 @@ function noteAdded(name){
    the wrapper already ships UNZIP.EXE (Info-ZIP, which DOES understand implode), so we extract
    the wrapper in DOSBox, run UNZIP.EXE on duke1.zip inside DOSBox, then run DN1.EXE. */
 var dosCi=null;
+var currentDosFs=null; /* DosFS for the running DOS game - used to force a save sync */
 var JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 var ZIPJS_URL='https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip.min.js';
 var JSDOS_URL='https://js-dos.com/6.22/current/js-dos.js';
@@ -1041,6 +1064,7 @@ function startDosGame(st, fileName, zipUrl, cmds, note, persistDir){
         if(!fsTried){ fsTried=true; if(dosActive && !document.fullscreenElement){ try{ goFullscreen(); }catch(e){} } }
       });
       Dos(cv,{wdosboxUrl:JSDOS_WDOSBOX_URL}).ready(function(fs,main){
+        currentDosFs=fs;
         /* Persistence (js-dos 6.22 docs): the DOSBox filesystem is in-memory and
            is lost on reload — UNLESS the archive is extracted into a folder
            other than the root '/'. Such a folder is synced to IndexedDB, so
