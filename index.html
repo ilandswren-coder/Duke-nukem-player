@@ -85,6 +85,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 .filebox input{max-width:100%}
 #dosStage{width:100%;min-height:320px;background:#000;border-radius:10px;overflow:hidden;margin-top:12px}
 #dosStage:empty{display:none}
+#dosStage canvas{width:100%;height:auto;display:block}
 .note{font-size:13px;color:var(--muted);line-height:1.5}
 .notice{margin-top:14px;background:#fff3cd;border:2px solid #8a6d00;color:#3d2e00;border-radius:14px;padding:16px 18px}
 @media (prefers-color-scheme: dark){.notice{background:#2e2503;border-color:var(--accent2);color:#ffe9a8}}
@@ -172,7 +173,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
       </div>
       <table class="map">
         <tr><th>What you want to add</th><th>What to load</th></tr>
-        <tr><td><strong>Episode 1 — Shrapnel City</strong> (shareware)</td><td><kbd>dn1.zip</kbd> from DOS Games Archive (linked below). Contains <kbd>DN1.EXE</kbd>.</td></tr>
+        <tr><td><strong>Episode 1 — Shrapnel City</strong> (shareware)</td><td><kbd>dn1.zip</kbd> from DOS Games Archive (linked below). The loader opens the duke1.zip inside it and runs <kbd>DN1.EXE</kbd>.</td></tr>
         <tr><td><strong>Episodes 2 &amp; 3</strong> — <em>Mission: Moonbase</em> &amp; <em>Trapped in the Future</em> (paid)</td><td>The zip from your purchased copy. Same loader, same steps — no new app, no rebuild. If your copy arrives as loose files instead of a zip, put the game's files (with its .EXE at the top level) into a single .zip first.</td></tr>
         <tr><td><strong>A completely different DOS game</strong></td><td>That game's .zip, with its .EXE at the top level of the archive. If it runs in DOSBox, it runs here. Each game's own keys apply — check its manual; platformers usually use arrows + Ctrl / Alt / Space.</td></tr>
       </table>
@@ -188,7 +189,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         </div>
       </div>
       <div id="dosStage"></div>
-      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. If a zip doesn't start, the usual cause is the .EXE being buried inside a folder inside the zip — re-zip so the .EXE sits at the top level, then try again. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
+      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
     </div>
   </section>
 
@@ -783,27 +784,199 @@ function noteAdded(name){
     list.appendChild(li);
   });
 }
-function loadDosFile(f){
+/* ---------- DOS loader: flatten nested zips, detect the game EXE, run with js-dos 6.22 ---------- */
+/* js-dos 6.22 (documented API): Dos(canvas).ready((fs, main) => { fs.extract(url).then(() => main(["-c", "EXE"])) })
+   js-dos v8 .run() expects a .jsdos bundle, NOT a raw zip, so a raw dn1.zip could never start that way.
+   dn1.zip from DOS Games Archive is a wrapper: it holds duke1.zip (the real game, DN1.EXE at its
+   top level) plus DUKE.BAT/DUKEWEB.BAT scripts that call UNZIP.EXE and DOSBox config commands
+   (cycles/core/aspect) which do not exist in the browser. So we open the wrapper ourselves and
+   run DN1.EXE directly.
+   Extra wrinkle, found by testing the real file: duke1.zip's .DN1 data files use ZIP compression
+   method 6 ("implode", old PKZIP). No browser zip library (JSZip, zip.js, fflate) can decompress
+   method 6 — they can only list those entries. So for that case we let DOSBox do the unpacking:
+   the wrapper already ships UNZIP.EXE (Info-ZIP, which DOES understand implode), so we extract
+   the wrapper in DOSBox, run UNZIP.EXE on duke1.zip inside DOSBox, then run DN1.EXE. */
+var dosCi=null;
+var JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+var ZIPJS_URL='https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip.min.js';
+var JSDOS_URL='https://js-dos.com/6.22/current/js-dos.js';
+var JSDOS_WDOSBOX_URL='https://js-dos.com/6.22/current/wdosbox.js';
+function loadScriptOnce(src){
+  return new Promise(function(res,rej){
+    if(document.querySelector('script[src="'+src+'"]')){ res(); return; }
+    var s=document.createElement('script'); s.src=src;
+    s.onload=function(){ res(); };
+    s.onerror=function(){ rej(new Error('Could not load '+src+' \u2014 check your connection and try again.')); };
+    document.head.appendChild(s);
+  });
+}
+var DOS_UTILS=['UNZIP.EXE','PKUNZIP.EXE','INSTALL.EXE','SETUP.EXE','UNZIP32.EXE'];
+function dosBase(n){ return n.split('/').pop(); }
+function pickDosExe(names){
+  function isUtil(n){ return DOS_UTILS.indexOf(dosBase(n).toUpperCase())>=0; }
+  var exes=names.filter(function(n){ return /\.EXE$/i.test(n) && !isUtil(n); });
+  var exact=exes.filter(function(n){ return /DN1\.EXE$/i.test(n); });
+  if(exact.length) return exact[0];
+  var duke=exes.filter(function(n){ return /(^|\/)DUKE[^\/]*\.EXE$/i.test(n) && !/DUKEMA/i.test(n); });
+  if(duke.length) return duke[0];
+  if(exes.length) return exes[0];
+  var bats=names.filter(function(n){ return /\.BAT$/i.test(n) && !/DUKEWEB\.BAT$/i.test(n) && !/(^|\/)DUKE\.BAT$/i.test(n); });
+  if(bats.length) return bats[0];
+  var coms=names.filter(function(n){ return /\.COM$/i.test(n); });
+  if(coms.length) return coms[0];
+  return null;
+}
+async function flattenDosZip(zip){
+  var names=Object.keys(zip.files).filter(function(n){
+    var o=zip.files[n];
+    return !o.dir && !/(^|\/)__MACOSX\//.test(n) && !/\.DS_Store$/i.test(n);
+  });
+  var nested=names.filter(function(n){ return /\.ZIP$/i.test(n); });
+  var unreadableNested=[];
+  if(!pickDosExe(names) && nested.length){
+    var ordered=nested.slice().sort(function(a,b){
+      var sa=/DUKE/i.test(a)?0:1, sb=/DUKE/i.test(b)?0:1;
+      return sa-sb;
+    });
+    for(var i=0;i<ordered.length;i++){
+      try{
+        var inner=await JSZip.loadAsync(await zip.files[ordered[i]].async('arraybuffer'));
+        var res=await flattenDosZip(inner);
+        if(res.exe){
+          return {files:res.files, exe:res.exe, note:'Found '+dosBase(res.exe)+' inside '+dosBase(ordered[i]), unreadableNested:[]};
+        }
+        if(res.unreadableNested.length) unreadableNested=unreadableNested.concat(res.unreadableNested);
+      }catch(e){
+        /* JSZip cannot read this nested zip at all (e.g. old "implode" compression) —
+           remember it so the DOSBox-unzip fallback below can try it. */
+        unreadableNested.push(ordered[i]);
+      }
+    }
+  }
+  var flat={};
+  var prefix='';
+  if(names.length>0 && names.every(function(n){ return n.indexOf('/')>=0; })){
+    var tops=names.map(function(n){ return n.split('/')[0]; });
+    if(tops.every(function(t){ return t===tops[0]; })) prefix=tops[0]+'/';
+  }
+  names.forEach(function(n){
+    var fn=prefix ? n.slice(prefix.length) : n;
+    if(fn && !/\.ZIP$/i.test(fn)) flat[fn]=zip.files[n];
+  });
+  var flatNames=Object.keys(flat);
+  return {files:flat, exe:pickDosExe(flatNames), note:'', unreadableNested:unreadableNested};
+}
+async function listZipEntriesWithZipJs(blob){
+  await loadScriptOnce(ZIPJS_URL);
+  if(typeof zip==='undefined' || !zip.ZipReader) throw new Error('The zip reader (zip.js) could not be loaded.');
+  try{ zip.configure({useWebWorkers:false}); }catch(e){}
+  var reader=new zip.ZipReader(new zip.BlobReader(blob));
+  try{
+    var entries=await reader.getEntries();
+    return entries.map(function(e){ return e.filename; }).filter(function(n){ return n && n.charAt(n.length-1)!=='/'; });
+  }finally{ try{ await reader.close(); }catch(e){} }
+}
+function startDosGame(st, fileName, zipUrl, cmds, note){
+  return new Promise(function(resolve, reject){
+    loadScriptOnce(JSDOS_URL).then(function(){
+      if(typeof Dos==='undefined'){ reject(new Error('DOSBox (js-dos) could not be loaded.')); return; }
+      var el=document.getElementById('dosStage'); el.innerHTML='';
+      var cv=document.createElement('canvas'); cv.id='dosCanvas'; cv.width=640; cv.height=400;
+      el.appendChild(cv);
+      Dos(cv,{wdosboxUrl:JSDOS_WDOSBOX_URL}).ready(function(fs,main){
+        fs.extract(zipUrl).then(function(){
+          st.textContent=note+' Tap the DOS screen once so it captures your keyboard / controller keys, then go fullscreen with the button above.';
+          dosLoaded=true; noteAdded(fileName);
+          return main(cmds);
+        }).then(function(ci){ dosCi=ci; resolve(ci); }).catch(function(e){
+          reject(new Error('DOSBox could not start the game: '+(e&&e.message?e.message:e)));
+        });
+      });
+    }).catch(reject);
+  });
+}
+function cmdsForExe(exe){
+  var dir=exe.indexOf('/')>=0 ? exe.slice(0,exe.lastIndexOf('/')) : '';
+  var file=dosBase(exe);
+  return dir ? ['-c','cd '+dir.replace(/\//g,'\\'),'-c',file] : ['-c',file];
+}
+async function loadDosFile(f){
   var st=document.getElementById('dosStatus');
   if(!f) return;
-  if(!/\.zip$/i.test(f.name)){ st.textContent='“'+f.name+'” is not a .zip. This loader needs the game as a single .zip with its .EXE at the top level.'; return; }
-  var url=URL.createObjectURL(f);
-  st.textContent='Loading DOSBox for “'+f.name+'”…';
-  function runDos(){
-    try{
-      var el=document.getElementById('dosStage'); el.innerHTML='';
-      if(typeof Dos==='undefined'){ st.textContent='DOSBox (js-dos) could not be loaded — check your connection and try again. Your file was not uploaded.'; return; }
-      Dos(el,{wdosboxUrl:'https://v8.js-dos.com/latest/wdosbox.js'}).run(url);
-      dosLoaded=true; noteAdded(f.name);
-      st.textContent='Running “'+f.name+'” in DOSBox — it replaced whatever was loaded before. Tap the DOS screen once so it captures your keyboard / controller keys, then go fullscreen with the button above.';
-    }catch(e){ st.textContent='That file did not start in DOSBox. Make sure it is a .zip with the game .EXE at the top level, then try again.'; }
+  if(!/\.zip$/i.test(f.name)){
+    st.textContent='\u201c'+f.name+'\u201d is not a .zip. This loader needs the game as a single .zip.';
+    return;
   }
-  if(typeof Dos!=='undefined'){ runDos(); return; }
-  var s=document.createElement('script'); s.src='https://v8.js-dos.com/latest/js-dos.js';
-  var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://v8.js-dos.com/latest/js-dos.css';
-  document.head.appendChild(l);
-  s.onload=runDos; s.onerror=function(){ st.textContent='DOSBox (js-dos) could not be loaded — check your connection and try again. Your file was not uploaded.'; };
-  document.head.appendChild(s);
+  st.textContent='Reading \u201c'+f.name+'\u201d\u2026';
+  try{
+    await loadScriptOnce(JSZIP_URL);
+    if(typeof JSZip==='undefined') throw new Error('The zip reader (JSZip) could not be loaded.');
+    var zip;
+    try{
+      zip=await JSZip.loadAsync(await f.arrayBuffer());
+    }catch(e){
+      /* The zip itself uses a compression the browser reader cannot parse.
+         Fall back to listing it with zip.js and letting DOSBox extract the raw file. */
+      st.textContent='That zip uses an old compression format \u2014 listing its contents another way\u2026';
+      var outerNames=await listZipEntriesWithZipJs(f);
+      var outerExe=pickDosExe(outerNames);
+      if(!outerExe) throw new Error('No game program (.EXE, .BAT or .COM) was found inside \u201c'+f.name+'\u201d.');
+      var rawUrl=URL.createObjectURL(f);
+      await startDosGame(st, f.name, rawUrl, cmdsForExe(outerExe),
+        'Running \u201c'+f.name+'\u201d ('+dosBase(outerExe)+') in DOSBox \u2014 it replaced whatever was loaded before.');
+      return;
+    }
+    var flat=await flattenDosZip(zip);
+    if(flat.exe){
+      /* Path A — normal case: the game files could be read in the browser.
+         Rebuild them as one flat zip and run the detected EXE. */
+      var exe=flat.exe;
+      st.textContent=(flat.note ? flat.note+' \u2014 ' : 'Found '+dosBase(exe)+' \u2014 ')+'building the DOSBox package\u2026';
+      var out=new JSZip();
+      var outNames=Object.keys(flat.files);
+      for(var i=0;i<outNames.length;i++){
+        out.file(outNames[i], await flat.files[outNames[i]].async('uint8array'));
+      }
+      var blob=await out.generateAsync({type:'blob'});
+      var url=URL.createObjectURL(blob);
+      await startDosGame(st, f.name, url, cmdsForExe(exe),
+        'Running \u201c'+f.name+'\u201d ('+dosBase(exe)+') in DOSBox \u2014 it replaced whatever was loaded before.');
+      return;
+    }
+    if(flat.unreadableNested.length){
+      /* Path B — dn1.zip case: the inner zip (duke1.zip) uses old "implode" compression
+         that no browser zip library can decompress. But the wrapper ships UNZIP.EXE, and
+         Info-ZIP UnZip DOES understand implode. So: extract the wrapper in DOSBox, unpack
+         the inner zip there with UNZIP.EXE, then run the game. zip.js can at least LIST
+         the inner zip's entries, which is how we learn the EXE name. */
+      var nestedName=flat.unreadableNested[0];
+      var nestedBlob=await zip.files[nestedName].async('blob');
+      st.textContent='The game inside \u201c'+f.name+'\u201d uses an old zip format the browser can\u2019t unpack \u2014 asking DOSBox to unpack it instead\u2026';
+      var innerNames=await listZipEntriesWithZipJs(nestedBlob);
+      var innerExe=pickDosExe(innerNames);
+      if(!innerExe) throw new Error('Could not find a game program inside '+dosBase(nestedName)+'.');
+      var outerNames=flat.unreadableNested.length ? Object.keys(flat.files) : [];
+      var hasUnzip=outerNames.some(function(n){ return /UNZIP\.EXE$/i.test(n); });
+      var hasPkunzip=outerNames.some(function(n){ return /PKUNZIP\.EXE$/i.test(n); });
+      if(!hasUnzip && !hasPkunzip){
+        throw new Error('The game inside '+dosBase(nestedName)+' uses an old zip format the browser can\u2019t unpack, and no UNZIP tool came with it. Try a different copy of the game zip.');
+      }
+      var rawUrl2=URL.createObjectURL(f);
+      var sub='DUKE';
+      var unpackCmd=hasUnzip
+        ? 'UNZIP.EXE -o -q '+dosBase(nestedName)+' -d '+sub
+        : 'PKUNZIP.EXE -o '+dosBase(nestedName)+' '+sub+'\\';
+      var cmds=['-c',unpackCmd,'-c','cd '+sub,'-c',dosBase(innerExe)];
+      await startDosGame(st, f.name, rawUrl2, cmds,
+        'Found '+dosBase(innerExe)+' inside '+dosBase(nestedName)+' \u2014 unpacking it in DOSBox and running it. It replaced whatever was loaded before.');
+      return;
+    }
+    st.textContent='No game program (.EXE, .BAT or .COM) was found inside \u201c'+f.name+'\u201d. '+
+      'Try a different zip of the game, with the game files (not just an installer) inside it.';
+  }catch(e){
+    st.textContent='That file did not start in DOSBox: '+(e&&e.message?e.message:e)+
+      ' Make sure it is a .zip of the game itself, then try again.';
+  }
 }
 var dosInput=document.getElementById('dosFile');
 dosInput.addEventListener('change',function(){ loadDosFile(this.files&&this.files[0]); this.value=''; });
