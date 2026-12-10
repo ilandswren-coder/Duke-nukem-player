@@ -111,6 +111,13 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 #dosTouch .dbtn:active{background:#e10600}
 #dosTouch .dbtn.act{width:64px;height:64px;font-size:12px;border-radius:50%;background:#e10600}
 #dosTouch .dbtn.act.use{background:#ffb400;color:#111}
+#dosKbd{position:absolute;left:0;right:116px;bottom:0;z-index:13;display:none;padding:6px 8px;pointer-events:none;background:rgba(0,0,0,.55)}
+#dosKbd.show{display:block}
+#dosKbd .kbd-row{display:flex;gap:4px;justify-content:center;margin-top:4px;pointer-events:auto}
+#dosKbd .kbd-row:first-child{margin-top:0}
+#dosKbd .kbtn{flex:1 1 0;min-width:0;max-width:46px;height:36px;border-radius:6px;border:2px solid #000;background:rgba(20,26,36,.92);color:#fff;font-size:14px;font-weight:900;box-shadow:2px 2px 0 #000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"IBM Plex Mono",monospace;cursor:pointer;padding:0}
+#dosKbd .kbtn.wide{flex:2 1 0;max-width:78px;font-size:11px}
+#dosKbd .kbtn:active{background:#e10600}
 .library{list-style:none;margin:10px 0 0;padding:0}
 .library li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .library .lib-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -177,7 +184,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         </div>
       </div>
       <div id="dosStage" hidden></div>
-      <div id="dosBar"><button class="side-btn" id="dosSaveBtn" type="button">Save</button><button class="side-btn" id="dosSwitchBtn" type="button">Switch game</button><button class="side-btn" id="dosTouchToggleBtn" type="button">Touch: off</button><button class="side-btn nuke" id="dosFsBtn" type="button">Fullscreen</button></div>
+      <div id="dosBar"><button class="side-btn" id="dosSaveBtn" type="button">Save</button><button class="side-btn" id="dosSwitchBtn" type="button">Switch game</button><button class="side-btn" id="dosTouchToggleBtn" type="button">Touch: off</button><button class="side-btn" id="dosKbdToggleBtn" type="button">Keyboard</button><button class="side-btn nuke" id="dosFsBtn" type="button">Fullscreen</button></div>
       <div id="dosToast" aria-live="polite"></div>
       <div id="dosTouch" hidden>
         <div class="cluster dpad">
@@ -190,6 +197,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
           <button class="dbtn act use" data-doskey="use" type="button">Use</button>
         </div>
       </div>
+      <div id="dosKbd" hidden aria-label="On-screen keyboard"></div>
     </div>
   </div>
 
@@ -244,7 +252,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
           <div style="margin-top:10px"><button class="btn ghost small" id="loadAnotherBtn" type="button">Add / switch to another game</button></div>
         </div>
       </div>
-      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. The controller works for DOS games too: the pad is translated into DOS keys — in Duke, D-pad / left stick moves, A jumps (Ctrl), X or B fires (Alt), Y uses things (Up, the action key); other DOS games get the same translation, so they use their own original keys as mapped from the pad.</p>
+      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. The controller works for DOS games too: the pad is translated into DOS keys — in Duke, D-pad / left stick moves, A jumps (Ctrl), X or B fires (Alt), Y uses things (Up, the action key); other DOS games get the same translation, so they use their own original keys as mapped from the pad. Tap <strong>Keyboard</strong> on the side of the player window for an on-screen keyboard — the letters for the game's menus (S to start a new game, R to restore one), plus Enter, Esc, Backspace and F1.</p>
     </div>
   </section>
 
@@ -873,6 +881,9 @@ function fitDosCanvas(){
   stg.style.paddingRight=reserve+'px';
   var touch=document.getElementById('dosTouch');
   if(touch) touch.style.right=reserve+'px';
+  var kbd=document.getElementById('dosKbd');
+  if(kbd) kbd.style.right=reserve+'px';
+  positionDosKbd();
   var s=Math.min((r.width-reserve)/bw, r.height/bh);
   var w=Math.max(1,Math.floor(bw*s)), h=Math.max(1,Math.floor(bh*s));
   cv.style.setProperty('width', w+'px','important');
@@ -934,6 +945,7 @@ function showBuiltInGame(){
   el.classList.remove('active'); el.hidden=true; el.innerHTML='';
   document.getElementById('dosBar').classList.remove('show');
   document.getElementById('dosTouch').hidden=true;
+  if(typeof hideDosKbd==='function') hideDosKbd();
   document.getElementById('game').style.display='';
   showOverlay('READY?','Blast the patrol bots, grab the red keycard, and reach the exit door. Connect a Bluetooth controller and press any button \u2014 the touch controls hide themselves.');
   say('Back to the built-in Neon City game. Tap Play to start it, or Add a game (DOS) to switch back to a DOS game.');
@@ -1048,6 +1060,7 @@ function setDosTouch(on){
   var b=document.getElementById('dosTouchToggleBtn');
   if(b){ b.textContent=dosTouchOn?'Touch: on':'Touch: off'; b.classList.toggle('on',dosTouchOn); }
   applyDosTouchVisibility();
+  if(typeof positionDosKbd==='function') positionDosKbd();
   if(dosTouchOn){ var cv=document.getElementById('dosCanvas'); if(cv && cv.focus) { try{ cv.focus(); }catch(e){} } }
 }
 document.getElementById('dosTouchToggleBtn').addEventListener('click',function(){ setDosTouch(!dosTouchOn); });
@@ -1080,6 +1093,82 @@ document.querySelectorAll('#dosTouch [data-doskey]').forEach(function(btn){
   btn.addEventListener('pointerleave',up);
   btn.addEventListener('contextmenu',function(e){ e.preventDefault(); });
 });
+/* ---------- DOS on-screen keyboard (for menus, save names, any DOS game)
+   The Duke 1 main menu is letter-driven — S start, R restore, I
+   instructions, O ordering, G setup, H high scores, P previews, V view
+   demo, T title screen, C credits, Q quit — and the D-pad / Jump / Fire /
+   Use buttons cannot press any of those. The phone's own keyboard is
+   unreliable in fullscreen Chrome (often won't appear, and popping it up
+   can kick the game out of fullscreen), so this is an in-player keyboard:
+   plain buttons inside the stage, so it always works, windowed and
+   fullscreen, for any DOS game. It sits above the touch controls (never
+   overlapping Jump/Fire/Use) and stops at the reserved side bar, and
+   opening it never exits fullscreen because it is just DOM inside #stage.
+   Each tap is a quick press/release (~120ms) through the same sendDosKey
+   / simulateKeyEvent path as the touch controls. Full A-Z is included so
+   it also works for save-name entry and other DOS games, plus Enter, Esc,
+   Backspace and F1. */
+var dosKbdOn=false;
+var DOS_KBD_ROWS=[
+  [['Q',81],['W',87],['E',69],['R',82],['T',84],['Y',89],['U',85],['I',73],['O',79],['P',80],['⌫',8,'Backspace','Backspace']],
+  [['A',65],['S',83],['D',68],['F',70],['G',71],['H',72],['J',74],['K',75],['L',76],['⏎',13,'Enter','Enter']],
+  [['Z',90],['X',88],['C',67],['V',86],['B',66],['N',78],['M',77],['Esc',27,'Escape','Escape'],['F1',112,'F1','F1']]
+];
+(function buildDosKbd(){
+  var box=document.getElementById('dosKbd');
+  if(!box) return;
+  DOS_KBD_ROWS.forEach(function(row){
+    var r=document.createElement('div');
+    r.className='kbd-row';
+    row.forEach(function(k){
+      var label=k[0], code=k[1];
+      var info={key:k[2]||label, code:k[3]||('Key'+label)};
+      var b=document.createElement('button');
+      b.type='button';
+      b.className='kbtn'+(label.length>1?' wide':'');
+      b.textContent=label;
+      b.setAttribute('aria-label', info.key==='Backspace'?'Backspace':(info.key==='Enter'?'Enter':label));
+      var relT=null;
+      b.addEventListener('pointerdown',function(e){
+        if(e){ e.preventDefault(); e.stopPropagation(); }
+        if(relT){ clearTimeout(relT); relT=null; }
+        sendDosKey(code,true,info);
+        relT=setTimeout(function(){ relT=null; sendDosKey(code,false,info); },120);
+      });
+      b.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+      r.appendChild(b);
+    });
+    box.appendChild(r);
+  });
+})();
+function positionDosKbd(){
+  var el=document.getElementById('dosKbd');
+  if(!el || !el.classList.contains('show')) return;
+  /* Sit directly above the touch controls when they are visible, so the
+     keyboard never covers Jump / Fire / Use; at the very bottom otherwise. */
+  var t=document.getElementById('dosTouch');
+  var above=0;
+  if(t && t.classList.contains('show')) above=t.offsetHeight+4;
+  el.style.bottom=above+'px';
+}
+function setDosKbd(on){
+  dosKbdOn=!!on;
+  var b=document.getElementById('dosKbdToggleBtn');
+  if(b){ b.textContent=dosKbdOn?'Keyboard: on':'Keyboard'; b.classList.toggle('on',dosKbdOn); }
+  var el=document.getElementById('dosKbd');
+  if(!el) return;
+  el.hidden=!dosKbdOn;
+  el.classList.toggle('show', dosKbdOn);
+  positionDosKbd();
+}
+function hideDosKbd(){
+  dosKbdOn=false;
+  var b=document.getElementById('dosKbdToggleBtn');
+  if(b){ b.textContent='Keyboard'; b.classList.remove('on'); }
+  var el=document.getElementById('dosKbd');
+  if(el){ el.hidden=true; el.classList.remove('show'); }
+}
+document.getElementById('dosKbdToggleBtn').addEventListener('click',function(){ setDosKbd(!dosKbdOn); });
 document.getElementById('dosFsBtn').addEventListener('click',function(){ goFullscreen(); });
 /* Explicit save: js-dos 6.22 has no saveState()/persist()/fsReadFile() on its
    CommandInterface (those are js-dos 8.x APIs). What 6.22 DOES have is
