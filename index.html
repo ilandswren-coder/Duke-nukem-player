@@ -87,9 +87,26 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 #dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3;align-items:center;justify-content:center}
 #dosStage.active{display:flex}
 #dosStage canvas{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;display:block;background:#000;margin:auto;flex:none}
-#dosBar{position:absolute;top:10px;right:10px;z-index:6;display:none;gap:8px}
+#dosBar{position:absolute;top:10px;right:10px;z-index:10;display:none;gap:8px;pointer-events:auto}
 #dosBar.show{display:flex}
-#dosBar .btn{padding:7px 12px;font-size:13px}
+#dosBar.side{flex-direction:column;align-items:center;gap:10px;top:50%;transform:translateY(-50%);right:6px;width:104px;padding:6px 0}
+#dosBar.top{flex-direction:row;top:10px;right:10px;transform:none;width:auto}
+#dosBar .side-btn{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;background:#1c2430;color:#fff;border:3px solid #000;border-radius:6px;box-shadow:4px 4px 0 #000;padding:10px 6px;width:96px;min-height:44px;cursor:pointer;text-align:center;touch-action:manipulation}
+#dosBar .side-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+#dosBar .side-btn.on{background:#0a7a42}
+#dosBar .side-btn.nuke{width:84px;height:84px;border-radius:50%;background:#e10600;color:#fff;font-family:Bungee,sans-serif;font-size:12px;line-height:1.1;border:4px solid #000;box-shadow:0 0 0 5px #ffb400,5px 5px 0 #000;padding:6px}
+#dosBar .side-btn.nuke:active{transform:translate(3px,3px);box-shadow:0 0 0 5px #ffb400,2px 2px 0 #000}
+#dosBar .side-btn.save-flash{background:#0a7a42}
+#dosToast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.85);color:#fff;font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.35);display:none;pointer-events:none;white-space:nowrap}
+#dosToast.show{display:block}
+#dosTouch{position:absolute;left:0;right:0;bottom:0;z-index:7;display:none;justify-content:space-between;padding:10px;pointer-events:none}
+#dosTouch.show{display:flex}
+#dosTouch .cluster{display:flex;gap:8px;pointer-events:auto;align-items:flex-end}
+#dosTouch .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+#dosTouch .dbtn{width:52px;height:52px;border-radius:8px;border:3px solid #000;background:rgba(20,26,36,.78);color:#fff;font-size:18px;font-weight:900;box-shadow:3px 3px 0 #000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"IBM Plex Mono",monospace}
+#dosTouch .dbtn:active{background:#e10600}
+#dosTouch .dbtn.act{width:64px;height:64px;font-size:12px;border-radius:50%;background:#e10600}
+#dosTouch .dbtn.act.use{background:#ffb400;color:#111}
 .library{list-style:none;margin:10px 0 0;padding:0}
 .library li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .library .lib-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -156,7 +173,19 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         </div>
       </div>
       <div id="dosStage" hidden></div>
-      <div id="dosBar"><button class="btn ghost small" id="dosSaveBtn" type="button">Save</button><button class="btn ghost small" id="dosSwitchBtn" type="button">Switch game</button><button class="btn ghost small" id="dosFsBtn" type="button">⛶ Fullscreen</button></div>
+      <div id="dosBar"><button class="side-btn" id="dosSaveBtn" type="button">Save</button><button class="side-btn" id="dosSwitchBtn" type="button">Switch game</button><button class="side-btn" id="dosTouchToggleBtn" type="button">Touch: off</button><button class="side-btn nuke" id="dosFsBtn" type="button">Fullscreen</button></div>
+      <div id="dosToast" aria-live="polite"></div>
+      <div id="dosTouch" hidden>
+        <div class="cluster dpad">
+          <span></span><button class="dbtn" data-doskey="up" type="button" aria-label="Up">&#9650;</button><span></span>
+          <button class="dbtn" data-doskey="left" type="button" aria-label="Left">&#9664;</button><button class="dbtn" data-doskey="down" type="button" aria-label="Down">&#9660;</button><button class="dbtn" data-doskey="right" type="button" aria-label="Right">&#9654;</button>
+        </div>
+        <div class="cluster">
+          <button class="dbtn act" data-doskey="jump" type="button">Jump</button>
+          <button class="dbtn act" data-doskey="fire" type="button">Fire</button>
+          <button class="dbtn act use" data-doskey="use" type="button">Use</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -192,7 +221,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
       <div class="steps">
         <div class="step"><b>Step 1 — Get the zip</b><span>Download or buy the game and keep its .zip on your phone (for example in Downloads). Don't unzip it yourself.</span></div>
         <div class="step"><b>Step 2 — Add it here</b><span>Tap <em>Choose file</em> below (or drag the zip onto the box) and pick that .zip. It loads into the main player window above, replacing Neon City, and plays there.</span></div>
-        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> — the whole DOS game fits on screen, with black bars at the sides if needed so nothing is cut off. To switch games, tap <em>Switch game</em> in the player window to see Your games right under the player, or pick another zip below.</span></div>
+        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> — the whole DOS game fits on screen, with black bars at the sides if needed so nothing is cut off. To switch games, tap <em>Switch game</em> on the side of the player window to see Your games right under the player, or pick another zip below. No controller? Tap <em>Touch</em> on the side of the player window for on-screen controls.</span></div>
       </div>
       <table class="map">
         <tr><th>What you want to add</th><th>What to load</th></tr>
@@ -773,15 +802,28 @@ document.addEventListener('keydown',function(){ if(running&&!paused) startMusic(
 /* fullscreen */
 var stage=document.getElementById('stage');
 function goFullscreen(){
+  if(document.fullscreenElement){ exitFullscreen(); return; }
   var p = stage.requestFullscreen ? stage.requestFullscreen() : null;
   if(p&&p.catch)p.catch(function(){ say('Fullscreen was blocked by the browser — the game still fills this window.'); });
   try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){}); }catch(e){}
+}
+function exitFullscreen(){
+  if(document.fullscreenElement && document.exitFullscreen){ var p=document.exitFullscreen(); if(p&&p.catch) p.catch(function(){}); }
+  try{ if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+}
+function updateFsLabels(){
+  var fs=!!document.fullscreenElement;
+  var b=document.getElementById('dosFsBtn');
+  if(b) b.textContent=fs?'Windowed':'Fullscreen';
+  var f=document.getElementById('fsBtn');
+  if(f) f.textContent=fs?'Windowed':'Go fullscreen';
 }
 document.getElementById('fsBtn').addEventListener('click',goFullscreen);
 document.addEventListener('fullscreenchange',function(){
   var fs=!!document.fullscreenElement;
   document.getElementById('fsDot').className='dot'+(fs?' on':'');
   document.getElementById('fsStatus').textContent='Display: '+(fs?'fullscreen':'windowed');
+  updateFsLabels(); setTimeout(function(){ fitDosCanvas(); positionDosBar(); },60);
 });
 
 /* ---------- DOS canvas fit: a DOS screen (640x400) must fit ENTIRELY inside
@@ -803,6 +845,39 @@ function fitDosCanvas(){
   var w=Math.max(1,Math.floor(bw*s)), h=Math.max(1,Math.floor(bh*s));
   cv.style.setProperty('width', w+'px','important');
   cv.style.setProperty('height', h+'px','important');
+  positionDosBar();
+}
+/* Side button bar: lives in the black side bar the DOS letterbox leaves.
+   fitDosCanvas sizes the DOS canvas to its own aspect ratio, so on a wide
+   screen there is a black bar left and right of the game. The buttons sit
+   in the right-hand bar, vertically centred, out of the gameplay area.
+   If the bar is too narrow (<110px) the buttons fall back to a small
+   horizontal row at the top-right, so they never cover the game image. */
+function positionDosBar(){
+  var bar=document.getElementById('dosBar');
+  var cv=document.getElementById('dosCanvas');
+  var stg=document.getElementById('stage');
+  if(!bar || !stg || !bar.classList.contains('show')) return;
+  bar.classList.remove('side'); bar.classList.remove('top');
+  if(cv){
+    var sr=stg.getBoundingClientRect(), cr=cv.getBoundingClientRect();
+    var rightBar=sr.right-cr.right;
+    if(rightBar>=110){
+      bar.classList.add('side');
+      bar.style.left=Math.round(cr.right-sr.left+6)+'px';
+      bar.style.right='auto';
+      return;
+    }
+  }
+  bar.classList.add('top');
+  bar.style.left='auto'; bar.style.right='10px';
+}
+function dosToast(msg){
+  var el=document.getElementById('dosToast');
+  if(!el) return;
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(dosToast._t);
+  dosToast._t=setTimeout(function(){ el.classList.remove('show'); },2200);
 }
 window.addEventListener('resize', fitDosCanvas);
 document.addEventListener('fullscreenchange', function(){ setTimeout(fitDosCanvas, 60); });
@@ -822,6 +897,7 @@ function showDosInStage(){
   var el=document.getElementById('dosStage');
   el.hidden=false; el.classList.add('active');
   document.getElementById('dosBar').classList.add('show');
+  updateFsLabels(); applyDosTouchVisibility();
   document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'});
   requestAnimationFrame(fitDosCanvas); setTimeout(fitDosCanvas, 300); setTimeout(fitDosCanvas, 1200);
   say('DOS game is now playing in the main player window \u2014 it replaced Neon City. Tap Go fullscreen to fill the screen.');
@@ -834,6 +910,7 @@ function showBuiltInGame(){
   var el=document.getElementById('dosStage');
   el.classList.remove('active'); el.hidden=true; el.innerHTML='';
   document.getElementById('dosBar').classList.remove('show');
+  document.getElementById('dosTouch').hidden=true;
   document.getElementById('game').style.display='';
   showOverlay('READY?','Blast the patrol bots, grab the red keycard, and reach the exit door. Connect a Bluetooth controller and press any button \u2014 the touch controls hide themselves.');
   say('Back to the built-in Neon City game. Tap Play to start it, or Add a game (DOS) to switch back to a DOS game.');
@@ -844,7 +921,63 @@ document.getElementById('modeGame').addEventListener('click',function(){
   showBuiltInGame();
 });
 document.getElementById('dosSwitchBtn').addEventListener('click',function(){
-  document.getElementById('libraryBox').scrollIntoView({behavior:'smooth',block:'start'});
+  /* scrollIntoView does nothing while the stage is fullscreen, which is
+     why this button looked dead in fullscreen. Leave fullscreen first. */
+  if(document.fullscreenElement){ exitFullscreen(); setTimeout(function(){ document.getElementById('libraryBox').scrollIntoView({behavior:'smooth',block:'start'}); },250); }
+  else document.getElementById('libraryBox').scrollIntoView({behavior:'smooth',block:'start'});
+});
+/* ---------- DOS touch controls (on-screen D-pad + Fire / Jump / Use) ----------
+   Only for DOS games - Neon City already has its own touch pads.
+   Keys are sent through the emulator itself: js-dos 6.22's
+   DosCommandInterface.simulateKeyEvent(keyCode, pressed) dispatches the key
+   straight to the DOSBox canvas, so it works even when the canvas never
+   gets keyboard focus. Fallback (if ci is not ready) is a synthetic
+   KeyboardEvent on the canvas.
+   Duke Nukem 1 keys: arrows move, Up jumps, Down crouches, Ctrl fires,
+   Space uses things. So: D-pad = arrows, Fire = Ctrl (17), Jump = Up (38),
+   Use = Space (32). Other DOS platformers use the same standard keys. */
+var dosTouchOn=false;
+var DOS_KEY={left:37,up:38,right:39,down:40,fire:17,jump:38,use:32};
+function sendDosKey(code,pressed){
+  try{
+    if(dosCi && typeof dosCi.simulateKeyEvent==='function'){ dosCi.simulateKeyEvent(code,pressed); return; }
+    if(dosCi && typeof dosCi.sendKeyEvent==='function'){ dosCi.sendKeyEvent(code,pressed); return; }
+  }catch(e){}
+  var cv=document.getElementById('dosCanvas');
+  if(!cv) return;
+  var type=pressed?'keydown':'keyup';
+  var ev;
+  try{ ev=new KeyboardEvent(type,{key:'Unidentified',code:'Unidentified',bubbles:true,cancelable:true}); }
+  catch(e){ return; }
+  try{ Object.defineProperty(ev,'keyCode',{get:function(){ return code; }}); }catch(e){}
+  try{ Object.defineProperty(ev,'which',{get:function(){ return code; }}); }catch(e){}
+  cv.dispatchEvent(ev);
+  document.dispatchEvent(ev);
+}
+function applyDosTouchVisibility(){
+  var el=document.getElementById('dosTouch');
+  if(!el) return;
+  el.hidden=!(dosActive && dosTouchOn);
+  el.classList.toggle('show', dosActive && dosTouchOn);
+}
+function setDosTouch(on){
+  dosTouchOn=!!on;
+  var b=document.getElementById('dosTouchToggleBtn');
+  if(b){ b.textContent=dosTouchOn?'Touch: on':'Touch: off'; b.classList.toggle('on',dosTouchOn); }
+  applyDosTouchVisibility();
+  if(dosTouchOn){ var cv=document.getElementById('dosCanvas'); if(cv && cv.focus) { try{ cv.focus(); }catch(e){} } }
+}
+document.getElementById('dosTouchToggleBtn').addEventListener('click',function(){ setDosTouch(!dosTouchOn); });
+document.querySelectorAll('#dosTouch [data-doskey]').forEach(function(btn){
+  var k=btn.getAttribute('data-doskey');
+  var code=DOS_KEY[k];
+  function dn(e){ if(e) e.preventDefault(); sendDosKey(code,true); }
+  function up(e){ if(e) e.preventDefault(); sendDosKey(code,false); }
+  btn.addEventListener('pointerdown',dn);
+  btn.addEventListener('pointerup',up);
+  btn.addEventListener('pointercancel',up);
+  btn.addEventListener('pointerleave',up);
+  btn.addEventListener('contextmenu',function(e){ e.preventDefault(); });
 });
 document.getElementById('dosFsBtn').addEventListener('click',function(){ goFullscreen(); });
 /* Explicit save: js-dos 6.22 has no saveState()/persist()/fsReadFile() on its
@@ -859,11 +992,12 @@ document.getElementById('dosSaveBtn').addEventListener('click',function(){
     say('No DOS game running to save yet.');
     return;
   }
+  var btn=document.getElementById('dosSaveBtn');
   try{
     var r=currentDosFs.syncFs();
-    if(r && r.then) r.then(function(){ say('Progress saved on this phone.'); }).catch(function(){ say('Save did not finish - try again in a moment.'); });
-    else say('Progress saved on this phone.');
-  }catch(e){ say('Save did not finish - try again in a moment.'); }
+    if(r && r.then) r.then(function(){ say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); if(btn){ btn.classList.add('save-flash'); setTimeout(function(){ btn.classList.remove('save-flash'); },1200); } }).catch(function(){ say('Save did not finish - try again in a moment.'); dosToast('Save did not finish - try again'); });
+    else { say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); }
+  }catch(e){ say('Save did not finish - try again in a moment.'); dosToast('Save did not finish - try again'); }
 });
 window.addEventListener('pagehide',function(){
   try{ if(dosActive && currentDosFs && typeof currentDosFs.syncFs==='function') currentDosFs.syncFs(); }catch(e){}
@@ -1091,7 +1225,7 @@ function startDosGame(st, fileName, zipUrl, cmds, note, persistDir){
       try{ if(dosCi && typeof dosCi.exit==='function') dosCi.exit(); }catch(e){}
       dosCi=null;
       var el=document.getElementById('dosStage'); el.innerHTML='';
-      var cv=document.createElement('canvas'); cv.id='dosCanvas'; cv.width=640; cv.height=400;
+      var cv=document.createElement('canvas'); cv.id='dosCanvas'; cv.width=640; cv.height=400; cv.tabIndex=0;
       el.appendChild(cv);
       var fsTried=false;
       el.addEventListener('pointerdown',function(){
