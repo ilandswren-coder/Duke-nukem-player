@@ -51,8 +51,9 @@ a{color:var(--accent)}
 @media (prefers-color-scheme: dark){.stage-shell{border-color:#000}}
 .stage{position:relative;width:100%;aspect-ratio:16/9;background:var(--stage);max-height:78dvh}
 .stage:fullscreen{aspect-ratio:auto;max-height:none;width:100%;height:100%}
-.stage:fullscreen canvas{width:100%;height:100%}
-canvas{display:block;width:100%;height:100%;image-rendering:pixelated;background:#0a1220}
+.stage:fullscreen #game{width:100%;height:100%}
+#game{display:block;width:100%;height:100%;image-rendering:pixelated;background:#0a1220}
+canvas{display:block;image-rendering:pixelated;background:#0a1220}
 .hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-family:"IBM Plex Mono",monospace}
 .hud-box{background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.25);padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;backdrop-filter:blur(4px)}
 .hud-box b{color:var(--accent2)}
@@ -83,9 +84,9 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 .price strong{font-family:Bungee,sans-serif;font-size:42px;color:var(--good)}
 .filebox{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--panel2)}
 .filebox input{max-width:100%}
-#dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3}
-#dosStage.active{display:block}
-#dosStage canvas{width:100%!important;height:100%!important;object-fit:contain;display:block;background:#000}
+#dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3;align-items:center;justify-content:center}
+#dosStage.active{display:flex}
+#dosStage canvas{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;display:block;background:#000;margin:auto;flex:none}
 #dosBar{position:absolute;top:10px;right:10px;z-index:6;display:none;gap:8px}
 #dosBar.show{display:flex}
 #dosBar .btn{padding:7px 12px;font-size:13px}
@@ -159,6 +160,16 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
     </div>
   </div>
 
+  <div class="panel" id="libraryBox" style="margin-top:12px">
+    <h3>Your games — saved on this phone</h3>
+    <ul class="library" id="libraryList"></ul>
+    <p class="note" id="libraryNote">No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only — not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser's storage, the list empties and you can add games again from Downloads.</p>
+    <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Tap <strong>Save</strong> in the player window any time to save your progress on this phone right away; the game also saves itself automatically every few seconds while you play. Closing the tab in the middle of a level without saving in the game can lose that unsaved progress.</p>
+    <div style="margin-top:10px"><button class="btn ghost small" id="libraryAddBtn" type="button">Add a game</button></div>
+  </div>
+
+  </div>
+
   <div class="controls-bar">
     <div class="seg" role="group" aria-label="Game mode">
       <button id="modeGame" aria-pressed="true">Built-in game</button>
@@ -181,7 +192,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
       <div class="steps">
         <div class="step"><b>Step 1 — Get the zip</b><span>Download or buy the game and keep its .zip on your phone (for example in Downloads). Don't unzip it yourself.</span></div>
         <div class="step"><b>Step 2 — Add it here</b><span>Tap <em>Choose file</em> below (or drag the zip onto the box) and pick that .zip. It loads into the main player window above, replacing Neon City, and plays there.</span></div>
-        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> — the DOS game fills the whole screen. To switch games, tap <em>Switch game</em> in the player window, or pick another zip below.</span></div>
+        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> — the whole DOS game fits on screen, with black bars at the sides if needed so nothing is cut off. To switch games, tap <em>Switch game</em> in the player window to see Your games right under the player, or pick another zip below.</span></div>
       </div>
       <table class="map">
         <tr><th>What you want to add</th><th>What to load</th></tr>
@@ -196,15 +207,9 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         <div class="added" id="addedBox" hidden>
           <h3>Added this session</h3>
           <ul id="addedList"></ul>
-          <p class="note" style="margin:6px 0 0">Games added this visit. Games you load are also saved in Your games below, so you can play them again without re-picking the zip.</p>
+          <p class="note" style="margin:6px 0 0">Games added this visit. Games you load are also saved in Your games under the player window, so you can play them again without re-picking the zip.</p>
           <div style="margin-top:10px"><button class="btn ghost small" id="loadAnotherBtn" type="button">Add / switch to another game</button></div>
         </div>
-      </div>
-      <div class="added" id="libraryBox">
-        <h3>Your games — saved on this phone</h3>
-        <ul class="library" id="libraryList"></ul>
-        <p class="note" id="libraryNote">No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only — not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser's storage, the list empties and you can add games again from Downloads.</p>
-        <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Tap <strong>Save</strong> in the player window any time to save your progress on this phone right away; the game also saves itself automatically every few seconds while you play. Closing the tab in the middle of a level without saving in the game can lose that unsaved progress.</p>
       </div>
       <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
     </div>
@@ -779,6 +784,31 @@ document.addEventListener('fullscreenchange',function(){
   document.getElementById('fsStatus').textContent='Display: '+(fs?'fullscreen':'windowed');
 });
 
+/* ---------- DOS canvas fit: a DOS screen (640x400) must fit ENTIRELY inside
+   the stage, windowed and fullscreen, never cropped and never stretched.
+   The old CSS forced every canvas (including the DOS one) to 100%x100% of
+   the stage, so on a wide phone screen the DOS image was stretched to the
+   stage's aspect ratio and its top/bottom were cut off. Now the DOS canvas
+   is sized in JS from its own intrinsic size (cv.width x cv.height, read
+   live so a mode change to e.g. 640x480 is honoured): scale = the largest
+   that fits both dimensions, centred by the flex #dosStage. */
+function fitDosCanvas(){
+  var cv=document.getElementById('dosCanvas');
+  var stg=document.getElementById('dosStage');
+  if(!cv || !stg || !stg.classList.contains('active')) return;
+  var bw=cv.width||640, bh=cv.height||400;
+  var r=stg.getBoundingClientRect();
+  if(!r.width || !r.height) return;
+  var s=Math.min(r.width/bw, r.height/bh);
+  var w=Math.max(1,Math.floor(bw*s)), h=Math.max(1,Math.floor(bh*s));
+  cv.style.setProperty('width', w+'px','important');
+  cv.style.setProperty('height', h+'px','important');
+}
+window.addEventListener('resize', fitDosCanvas);
+document.addEventListener('fullscreenchange', function(){ setTimeout(fitDosCanvas, 60); });
+if(window.ResizeObserver && document.getElementById('stage')){
+  try{ new ResizeObserver(function(){ fitDosCanvas(); }).observe(document.getElementById('stage')); }catch(e){}
+}
 /* mode toggle + DOS loader */
 var dosLoaded=false;
 var dosActive=false;
@@ -793,6 +823,7 @@ function showDosInStage(){
   el.hidden=false; el.classList.add('active');
   document.getElementById('dosBar').classList.add('show');
   document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'});
+  requestAnimationFrame(fitDosCanvas); setTimeout(fitDosCanvas, 300); setTimeout(fitDosCanvas, 1200);
   say('DOS game is now playing in the main player window \u2014 it replaced Neon City. Tap Go fullscreen to fill the screen.');
 }
 function showBuiltInGame(){
@@ -813,7 +844,7 @@ document.getElementById('modeGame').addEventListener('click',function(){
   showBuiltInGame();
 });
 document.getElementById('dosSwitchBtn').addEventListener('click',function(){
-  document.getElementById('modeDos').click();
+  document.getElementById('libraryBox').scrollIntoView({behavior:'smooth',block:'start'});
 });
 document.getElementById('dosFsBtn').addEventListener('click',function(){ goFullscreen(); });
 /* Explicit save: js-dos 6.22 has no saveState()/persist()/fsReadFile() on its
@@ -836,6 +867,9 @@ document.getElementById('dosSaveBtn').addEventListener('click',function(){
 });
 window.addEventListener('pagehide',function(){
   try{ if(dosActive && currentDosFs && typeof currentDosFs.syncFs==='function') currentDosFs.syncFs(); }catch(e){}
+});
+document.getElementById('libraryAddBtn').addEventListener('click',function(){
+  document.getElementById('modeDos').click();
 });
 document.getElementById('modeDos').addEventListener('click',function(){
   this.setAttribute('aria-pressed','true'); document.getElementById('modeGame').setAttribute('aria-pressed','false');
@@ -943,7 +977,7 @@ function renderLibrary(){
     });
   }).catch(function(){
     list.innerHTML='';
-    if(note) note.textContent='The game library is not available in this browser \u2014 the file picker above still works.';
+    if(note) note.textContent='The game library is not available in this browser \u2014 the Add a game picker below still works.';
   });
 }
 var addedGames=[];
