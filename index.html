@@ -84,13 +84,17 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 .price strong{font-family:Bungee,sans-serif;font-size:42px;color:var(--good)}
 .filebox{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--panel2)}
 .filebox input{max-width:100%}
-#dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3;align-items:center;justify-content:center}
+#dosStage{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden;display:none;z-index:3;align-items:center;justify-content:center;box-sizing:border-box;padding-right:116px}
 #dosStage.active{display:flex}
 #dosStage canvas{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;display:block;background:#000;margin:auto;flex:none}
 #dosBar{position:absolute;top:10px;right:10px;z-index:10;display:none;gap:8px;pointer-events:auto}
 #dosBar.show{display:flex}
 #dosBar.side{flex-direction:column;align-items:center;gap:10px;top:50%;transform:translateY(-50%);right:6px;width:104px;padding:6px 0}
-#dosBar.top{flex-direction:row;top:10px;right:10px;transform:none;width:auto}
+#dosBar.compact{gap:6px}
+#dosBar.compact .side-btn{min-height:36px;padding:7px 4px}
+#dosBar.compact .side-btn.nuke{width:64px;height:64px;font-size:10px}
+#dosBar.narrow{width:88px}
+#dosBar.narrow .side-btn{width:80px}
 #dosBar .side-btn{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;background:#1c2430;color:#fff;border:3px solid #000;border-radius:6px;box-shadow:4px 4px 0 #000;padding:10px 6px;width:96px;min-height:44px;cursor:pointer;text-align:center;touch-action:manipulation}
 #dosBar .side-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
 #dosBar .side-btn.on{background:#0a7a42}
@@ -99,7 +103,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px 
 #dosBar .side-btn.save-flash{background:#0a7a42}
 #dosToast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.85);color:#fff;font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.35);display:none;pointer-events:none;white-space:nowrap}
 #dosToast.show{display:block}
-#dosTouch{position:absolute;left:0;right:0;bottom:0;z-index:7;display:none;justify-content:space-between;padding:10px;pointer-events:none}
+#dosTouch{position:absolute;left:0;right:116px;bottom:0;z-index:12;display:none;justify-content:space-between;padding:10px;pointer-events:none}
 #dosTouch.show{display:flex}
 #dosTouch .cluster{display:flex;gap:8px;pointer-events:auto;align-items:flex-end}
 #dosTouch .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
@@ -227,7 +231,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         <tr><th>What you want to add</th><th>What to load</th></tr>
         <tr><td><strong>Episode 1 — Shrapnel City</strong> (shareware)</td><td><kbd>dn1.zip</kbd> from DOS Games Archive (linked below). The loader opens the duke1.zip inside it and runs <kbd>DN1.EXE</kbd>.</td></tr>
         <tr><td><strong>Episodes 2 &amp; 3</strong> — <em>Mission: Moonbase</em> &amp; <em>Trapped in the Future</em> (paid)</td><td>The zip from your purchased copy. Same loader, same steps — no new app, no rebuild. If your copy arrives as loose files instead of a zip, put the game's files (with its .EXE at the top level) into a single .zip first.</td></tr>
-        <tr><td><strong>A completely different DOS game</strong></td><td>That game's .zip, with its .EXE at the top level of the archive. If it runs in DOSBox, it runs here. Each game's own keys apply — check its manual; platformers usually use arrows + Ctrl / Alt / Space.</td></tr>
+        <tr><td><strong>A completely different DOS game</strong></td><td>That game's .zip, with its .EXE at the top level of the archive. If it runs in DOSBox, it runs here. Each game's own keys apply — check its manual. Duke 1 itself: Ctrl jumps, Alt fires, Up opens doors and uses switches.</td></tr>
       </table>
       <div class="filebox" id="filebox">
         <p style="margin:0 0 10px"><strong>Add a game: drop a .zip here, or pick one:</strong></p>
@@ -834,6 +838,15 @@ document.addEventListener('fullscreenchange',function(){
    is sized in JS from its own intrinsic size (cv.width x cv.height, read
    live so a mode change to e.g. 640x480 is honoured): scale = the largest
    that fits both dimensions, centred by the flex #dosStage. */
+/* Width of the black side bar reserved for the Save / Switch / Touch /
+   Fullscreen buttons. The DOS canvas is fitted into the stage MINUS this
+   strip, so the game never extends underneath the buttons — in windowed
+   mode or in fullscreen. Narrow stages get a slimmer bar. */
+function dosSideReserve(){
+  var stg=document.getElementById('stage');
+  var w=stg ? stg.getBoundingClientRect().width : 800;
+  return w<600 ? 92 : 116;
+}
 function fitDosCanvas(){
   var cv=document.getElementById('dosCanvas');
   var stg=document.getElementById('dosStage');
@@ -841,36 +854,31 @@ function fitDosCanvas(){
   var bw=cv.width||640, bh=cv.height||400;
   var r=stg.getBoundingClientRect();
   if(!r.width || !r.height) return;
-  var s=Math.min(r.width/bw, r.height/bh);
+  var reserve=dosSideReserve();
+  stg.style.paddingRight=reserve+'px';
+  var touch=document.getElementById('dosTouch');
+  if(touch) touch.style.right=reserve+'px';
+  var s=Math.min((r.width-reserve)/bw, r.height/bh);
   var w=Math.max(1,Math.floor(bw*s)), h=Math.max(1,Math.floor(bh*s));
   cv.style.setProperty('width', w+'px','important');
   cv.style.setProperty('height', h+'px','important');
   positionDosBar();
 }
-/* Side button bar: lives in the black side bar the DOS letterbox leaves.
-   fitDosCanvas sizes the DOS canvas to its own aspect ratio, so on a wide
-   screen there is a black bar left and right of the game. The buttons sit
-   in the right-hand bar, vertically centred, out of the gameplay area.
-   If the bar is too narrow (<110px) the buttons fall back to a small
-   horizontal row at the top-right, so they never cover the game image. */
+/* Side button bar: ALWAYS lives in the reserved black side bar on the
+   right of the stage (see dosSideReserve / fitDosCanvas, which guarantee
+   that strip exists by fitting the DOS canvas around it). It never moves
+   to a row at the top, because that row sat directly on top of the
+   gameplay in fullscreen. On short stages the buttons shrink so the whole
+   column still fits without overlapping the game or each other. */
 function positionDosBar(){
   var bar=document.getElementById('dosBar');
-  var cv=document.getElementById('dosCanvas');
   var stg=document.getElementById('stage');
   if(!bar || !stg || !bar.classList.contains('show')) return;
-  bar.classList.remove('side'); bar.classList.remove('top');
-  if(cv){
-    var sr=stg.getBoundingClientRect(), cr=cv.getBoundingClientRect();
-    var rightBar=sr.right-cr.right;
-    if(rightBar>=110){
-      bar.classList.add('side');
-      bar.style.left=Math.round(cr.right-sr.left+6)+'px';
-      bar.style.right='auto';
-      return;
-    }
-  }
-  bar.classList.add('top');
-  bar.style.left='auto'; bar.style.right='10px';
+  bar.classList.add('side');
+  bar.style.left='auto'; bar.style.right='6px';
+  var sr=stg.getBoundingClientRect();
+  bar.classList.toggle('narrow', sr.width<600);
+  bar.classList.toggle('compact', sr.height<330);
 }
 function dosToast(msg){
   var el=document.getElementById('dosToast');
@@ -929,16 +937,32 @@ document.getElementById('dosSwitchBtn').addEventListener('click',function(){
 /* ---------- DOS touch controls (on-screen D-pad + Fire / Jump / Use) ----------
    Only for DOS games - Neon City already has its own touch pads.
    Keys are sent through the emulator itself: js-dos 6.22's
-   DosCommandInterface.simulateKeyEvent(keyCode, pressed) dispatches the key
-   straight to the DOSBox canvas, so it works even when the canvas never
-   gets keyboard focus. Fallback (if ci is not ready) is a synthetic
-   KeyboardEvent on the canvas.
-   Duke Nukem 1 keys: arrows move, Up jumps, Down crouches, Ctrl fires,
-   Space uses things. So: D-pad = arrows, Fire = Ctrl (17), Jump = Up (38),
-   Use = Space (32). Other DOS platformers use the same standard keys. */
+   DosCommandInterface.simulateKeyEvent(keyCode, pressed) dispatches a DOM
+   KeyboardEvent with that keyCode to the DOSBox canvas, so it works even
+   when the canvas never gets keyboard focus. Fallback (if ci is not ready)
+   is a synthetic KeyboardEvent on the canvas.
+   DUKE NUKEM 1's REAL keys, from the game's own F1 Instructions page:
+   Ctrl jumps, Alt fires, Up is the ACTION key (opens doors, uses
+   elevators/teleporters/switches), arrows move, Down crouches. The old
+   mapping had this exactly backwards — Jump sent Up (38, the action key,
+   which does nothing standing in open ground) and Fire sent Ctrl (17,
+   which is Jump in Duke) — which is why the user saw "Jump does nothing"
+   and "Fire makes Duke jump". Space does nothing in Duke 1 in-game, so
+   the Use button now sends Up (38), the game's real action key.
+   Correct mapping: D-pad = arrows, Jump = Ctrl (17), Fire = Alt (18),
+   Use = Up (38). */
 var dosTouchOn=false;
-var DOS_KEY={left:37,up:38,right:39,down:40,fire:17,jump:38,use:32};
-function sendDosKey(code,pressed){
+var DOS_KEY={left:37,up:38,right:39,down:40,fire:18,jump:17,use:38};
+var DOS_KEY_INFO={
+  left:{key:'ArrowLeft',code:'ArrowLeft'},
+  up:{key:'ArrowUp',code:'ArrowUp'},
+  right:{key:'ArrowRight',code:'ArrowRight'},
+  down:{key:'ArrowDown',code:'ArrowDown'},
+  fire:{key:'Alt',code:'AltLeft'},
+  jump:{key:'Control',code:'ControlLeft'},
+  use:{key:'ArrowUp',code:'ArrowUp'}
+};
+function sendDosKey(code,pressed,info){
   try{
     if(dosCi && typeof dosCi.simulateKeyEvent==='function'){ dosCi.simulateKeyEvent(code,pressed); return; }
     if(dosCi && typeof dosCi.sendKeyEvent==='function'){ dosCi.sendKeyEvent(code,pressed); return; }
@@ -947,7 +971,7 @@ function sendDosKey(code,pressed){
   if(!cv) return;
   var type=pressed?'keydown':'keyup';
   var ev;
-  try{ ev=new KeyboardEvent(type,{key:'Unidentified',code:'Unidentified',bubbles:true,cancelable:true}); }
+  try{ ev=new KeyboardEvent(type,{key:info?info.key:'Unidentified',code:info?info.code:'Unidentified',bubbles:true,cancelable:true}); }
   catch(e){ return; }
   try{ Object.defineProperty(ev,'keyCode',{get:function(){ return code; }}); }catch(e){}
   try{ Object.defineProperty(ev,'which',{get:function(){ return code; }}); }catch(e){}
@@ -971,8 +995,26 @@ document.getElementById('dosTouchToggleBtn').addEventListener('click',function()
 document.querySelectorAll('#dosTouch [data-doskey]').forEach(function(btn){
   var k=btn.getAttribute('data-doskey');
   var code=DOS_KEY[k];
-  function dn(e){ if(e) e.preventDefault(); sendDosKey(code,true); }
-  function up(e){ if(e) e.preventDefault(); sendDosKey(code,false); }
+  var info=DOS_KEY_INFO[k];
+  var isAction=(k==='jump'||k==='fire'||k==='use');
+  function dn(e){
+    if(e){ e.preventDefault(); e.stopPropagation(); }
+    if(btn._relT){ clearTimeout(btn._relT); btn._relT=null; }
+    sendDosKey(code,true,info);
+    /* Safety release for the action buttons: if pointerup is ever missed
+       (finger slides off, browser drops the event) a stuck Ctrl/Alt would
+       leave Duke jumping or the browser menu half-open. A tap is over in
+       well under half a second, so release by then at the latest. The
+       D-pad has no cap, so holding Left/Right to walk still works. */
+    if(isAction){
+      btn._relT=setTimeout(function(){ btn._relT=null; sendDosKey(code,false,info); },500);
+    }
+  }
+  function up(e){
+    if(e){ e.preventDefault(); e.stopPropagation(); }
+    if(btn._relT){ clearTimeout(btn._relT); btn._relT=null; }
+    sendDosKey(code,false,info);
+  }
   btn.addEventListener('pointerdown',dn);
   btn.addEventListener('pointerup',up);
   btn.addEventListener('pointercancel',up);
