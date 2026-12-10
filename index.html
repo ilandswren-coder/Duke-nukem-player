@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Neon City">
+<meta name="apple-mobile-web-app-title" content="Duke Player">
 <meta name="application-name" content="Duke Nukem Fullscreen Player">
 <meta name="description" content="Fullscreen Duke-style platformer with Bluetooth / USB gamepad support and no ads, plus a DOS loader for your own game zips. Installable as a home-screen app.">
 <link rel="manifest" href="assets/manifest.webmanifest">
@@ -701,7 +701,7 @@ window.addEventListener('beforeinstallprompt',function(e){
 window.addEventListener('appinstalled',function(){
   deferredPrompt=null;
   hideInstallBtns();
-  setInstallStatus('✓ Installed! Look for the Neon City icon on your home screen.');
+  setInstallStatus('✓ Installed! Look for the Duke Player icon on your home screen.');
 });
 function doInstall(){
   if(deferredPrompt){
@@ -709,7 +709,7 @@ function doInstall(){
     showNativeInstall.call(deferredPrompt);
     deferredPrompt.userChoice.then(function(choice){
       if(choice&&choice.outcome==='accepted'){
-        setInstallStatus('✓ Installed! Look for the Neon City icon on your home screen.');
+        setInstallStatus('✓ Installed! Look for the Duke Player icon on your home screen.');
       } else {
         setInstallStatus('Install cancelled — tap Install app again any time, or use Chrome’s ⋮ menu → Install app.');
       }
