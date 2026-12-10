@@ -244,7 +244,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
           <div style="margin-top:10px"><button class="btn ghost small" id="loadAnotherBtn" type="button">Add / switch to another game</button></div>
         </div>
       </div>
-      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
+      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. The loader opens wrapper zips for you (for example dn1.zip, which holds duke1.zip inside it) and finds the game's .EXE itself — you don't need to re-zip anything. If a zip still doesn't start, try a different copy of the game. The controller works for DOS games too: the pad is translated into DOS keys — in Duke, D-pad / left stick moves, A jumps (Ctrl), X or B fires (Alt), Y uses things (Up, the action key); other DOS games get the same translation, so they use their own original keys as mapped from the pad.</p>
     </div>
   </section>
 
@@ -259,6 +259,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
         <tr><td><strong>X</strong> or <strong>B</strong></td><td>Fire</td><td><kbd>X</kbd> / <kbd>Ctrl</kbd></td></tr>
         <tr><td><strong>Start / Menu</strong></td><td>Pause</td><td><kbd>P</kbd> / <kbd>Esc</kbd></td></tr>
       </table>
+      <p class="note">The same controller also drives DOS games (Duke included) — the pad is translated into DOS keys, so in Duke A jumps, X or B fires, Y uses things, and the D-pad / left stick moves. In a DOS game, Start exits fullscreen instead of pausing.</p>
       <ol>
         <li>Put the controller in pairing mode, pair it in your phone's Bluetooth settings.</li>
         <li>Come back here and press any button — the status pill at the top turns green and names your controller.</li>
@@ -447,9 +448,10 @@ var padName='', padConnected=false, touchMode='auto', prevStart=false;
 window.addEventListener('gamepadconnected',function(e){
   padConnected=true; padName=e.gamepad.id;
   document.getElementById('padDot').className='dot on';
-  document.getElementById('padStatus').textContent='Gamepad: '+padName.slice(0,34);
-  say('Controller connected: '+padName+'. Touch controls hidden — just play.');
+  document.getElementById('padStatus').textContent='Gamepad: '+padName.slice(0,24)+' (Neon + DOS)';
+  say('Controller connected: '+padName+'. Works for Neon City and DOS games — touch controls hidden, just play.');
   applyTouchVisibility();
+  if(typeof applyDosTouchVisibility==='function') applyDosTouchVisibility();
 });
 window.addEventListener('gamepaddisconnected',function(){
   padConnected=false; padName='';
@@ -457,6 +459,7 @@ window.addEventListener('gamepaddisconnected',function(){
   document.getElementById('padStatus').textContent='Gamepad: not connected';
   say('Controller disconnected. Touch controls are back.');
   applyTouchVisibility();
+  if(typeof applyDosTouchVisibility==='function') applyDosTouchVisibility();
 });
 function pollPad(){
   pad={};
@@ -467,13 +470,25 @@ function pollPad(){
     pad.left = ax<-0.35 || (g.buttons[14]&&g.buttons[14].pressed);
     pad.right= ax> 0.35 || (g.buttons[15]&&g.buttons[15].pressed);
     pad.up   = (g.axes[1]||0)<-0.5 || (g.buttons[12]&&g.buttons[12].pressed);
+    pad.down = (g.axes[1]||0)>0.5 || (g.buttons[13]&&g.buttons[13].pressed);
     pad.jump = g.buttons[0]&&g.buttons[0].pressed;
     pad.fire = (g.buttons[2]&&g.buttons[2].pressed)||(g.buttons[1]&&g.buttons[1].pressed);
+    pad.use  = g.buttons[3]&&g.buttons[3].pressed;
     var start=g.buttons[9]&&g.buttons[9].pressed;
-    if(start&&!prevStart) togglePause();
+    if(start&&!prevStart){
+      if(typeof dosActive!=='undefined' && dosActive){
+        /* DOS game: Start exits fullscreen (if in it) and never kills
+           the DOS session. Neon City keeps its old pause behaviour. */
+        if(document.fullscreenElement) exitFullscreen();
+      } else togglePause();
+    }
     prevStart=!!start;
     break;
   }
+  /* Translate the pad into DOS keys (no-op unless a DOS game is active).
+     Runs every frame, gamepad or not, so held keys are released when the
+     pad disconnects or the DOS game is closed. */
+  if(typeof pollDosPad==='function') pollDosPad();
 }
 function applyTouchVisibility(){
   var tc=document.getElementById('touchControls');
@@ -978,11 +993,55 @@ function sendDosKey(code,pressed,info){
   cv.dispatchEvent(ev);
   document.dispatchEvent(ev);
 }
+/* ---------- DOS gamepad (Bluetooth / USB) ----------
+   The Neon City loop already polls the pad every frame (pollPad), but
+   nothing fed that state to DOSBox. This translates the same pad state
+   into sendDosKey() calls, i.e. js-dos simulateKeyEvent, so a controller
+   drives DOS games exactly like the on-screen DOS touch controls do.
+   Edge detection only: a key is sent pressed on transition to pressed
+   and released on transition to released, so holding a button keeps it
+   held (needed for walking / holding fire) and a key can never get stuck
+   down when the pad disconnects or the DOS game is closed — pollDosPad
+   runs every frame even with no pad, and releases anything still held.
+   Mapping (standard mapping, same layout as Neon City + DOS touch):
+     left stick X / D-pad left-right -> Left/Right arrows (37/39)
+     D-pad up / stick up            -> Up (38, Duke's action key)
+     D-pad down / stick down        -> Down (40, crouch)
+     A (button 0)                   -> Jump = Ctrl (17)
+     X (button 2) or B (button 1)   -> Fire = Alt (18)
+     Y (button 3)                   -> Use = Up (38, Duke's action key)
+   Up and Use share keyCode 38, so they are merged into one key state:
+   Up is held while either is pressed, released only when both are off.
+   Start (button 9) is handled in pollPad: in a DOS game it exits
+   fullscreen instead of pausing, and never kills the DOS session. */
+var prevDosPadKeys={left:false,right:false,down:false,jump:false,fire:false,up:false};
+function pollDosPad(){
+  var want={left:false,right:false,down:false,jump:false,fire:false,up:false};
+  if(dosActive && padConnected && typeof pad!=='undefined' && pad){
+    want.left=!!pad.left;
+    want.right=!!pad.right;
+    want.down=!!pad.down;
+    want.jump=!!pad.jump;
+    want.fire=!!pad.fire;
+    want.up=(!!pad.up)||(!!pad.use);
+  }
+  if(want.left!==prevDosPadKeys.left) sendDosKey(DOS_KEY.left,want.left,DOS_KEY_INFO.left);
+  if(want.right!==prevDosPadKeys.right) sendDosKey(DOS_KEY.right,want.right,DOS_KEY_INFO.right);
+  if(want.down!==prevDosPadKeys.down) sendDosKey(DOS_KEY.down,want.down,DOS_KEY_INFO.down);
+  if(want.jump!==prevDosPadKeys.jump) sendDosKey(DOS_KEY.jump,want.jump,DOS_KEY_INFO.jump);
+  if(want.fire!==prevDosPadKeys.fire) sendDosKey(DOS_KEY.fire,want.fire,DOS_KEY_INFO.fire);
+  if(want.up!==prevDosPadKeys.up) sendDosKey(DOS_KEY.up,want.up,DOS_KEY_INFO.up);
+  prevDosPadKeys=want;
+}
 function applyDosTouchVisibility(){
   var el=document.getElementById('dosTouch');
   if(!el) return;
-  el.hidden=!(dosActive && dosTouchOn);
-  el.classList.toggle('show', dosActive && dosTouchOn);
+  /* A connected pad hides the DOS touch pads, just like it hides Neon
+     City's — unless the user explicitly switched Touch on with the side
+     toggle, which is the manual override and always wins. */
+  var show=dosActive && dosTouchOn;
+  el.hidden=!show;
+  el.classList.toggle('show', show);
 }
 function setDosTouch(on){
   dosTouchOn=!!on;
@@ -1408,7 +1467,7 @@ document.getElementById('backupBtn').addEventListener('click',function(){
 
 /* init */
 reset(); running=false; applyTouchVisibility(); renderLibrary();
-if(navigator.getGamepads){ var gps=navigator.getGamepads(); for(var i=0;i<gps.length;i++){ if(gps[i]){ padConnected=true; document.getElementById('padDot').className='dot on'; document.getElementById('padStatus').textContent='Gamepad: '+gps[i].id.slice(0,34); applyTouchVisibility(); break; } } }
+if(navigator.getGamepads){ var gps=navigator.getGamepads(); for(var i=0;i<gps.length;i++){ if(gps[i]){ padConnected=true; document.getElementById('padDot').className='dot on'; document.getElementById('padStatus').textContent='Gamepad: '+gps[i].id.slice(0,24)+' (Neon + DOS)'; applyTouchVisibility(); if(typeof applyDosTouchVisibility==='function') applyDosTouchVisibility(); break; } } }
 requestAnimationFrame(loop);
 })();
 </script>
