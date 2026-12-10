@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#07090d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neon City">
+<meta name="application-name" content="Duke Nukem Fullscreen Player">
+<meta name="description" content="Fullscreen Duke-style platformer with Bluetooth / USB gamepad support and no ads, plus a DOS loader for your own game zips. Installable as a home-screen app.">
+<link rel="manifest" href="assets/manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
+<title>Duke Nukem Fullscreen Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#dfe3e6; --panel:#f2f4f5; --panel2:#ffffff; --ink:#14181d; --muted:#5b6570;
+  --line:#b9c0c7; --accent:#e10600; --accent2:#ffb400; --good:#0a7a42; --stage:#07090d;
+  --bottom-pad:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0b0e13; --panel:#12161d; --panel2:#171c25; --ink:#eef1f4; --muted:#9aa6b2; --line:#2a323e; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;padding-bottom:var(--bottom-pad)}
+button,input,select{font:inherit}
+button{min-height:44px}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 40px}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.title{font-family:Bungee,Impact,sans-serif;font-size:clamp(22px,4.5vw,38px);line-height:.95;letter-spacing:.02em}
+.title span{color:var(--accent)}
+.sub{color:var(--muted);font-size:14px;margin-top:6px;max-width:620px;line-height:1.45}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;padding:9px 11px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel2);display:inline-flex;gap:7px;align-items:center;min-height:36px}
+.dot{width:9px;height:9px;border-radius:50%;background:#c33;flex:none}
+.dot.on{background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb, var(--good) 20%, transparent)}
+.btn{border:2px solid var(--ink);background:var(--accent2);color:#111;font-weight:800;padding:10px 16px;border-radius:10px;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--accent);color:#fff;border-color:#111}
+.btn.ghost{background:var(--panel2);color:var(--ink);box-shadow:none}
+.btn.small{padding:7px 12px;font-size:13px}
+.stage-shell{background:#000;border:3px solid #111;border-radius:16px;overflow:hidden;position:relative}
+@media (prefers-color-scheme: dark){.stage-shell{border-color:#000}}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:var(--stage);max-height:78dvh}
+.stage:fullscreen{aspect-ratio:auto;max-height:none;width:100%;height:100%}
+.stage:fullscreen canvas{width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;background:#0a1220}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-family:"IBM Plex Mono",monospace}
+.hud-box{background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.25);padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;backdrop-filter:blur(4px)}
+.hud-box b{color:var(--accent2)}
+.center-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(3,5,9,.68);color:#fff}
+.center-msg[hidden]{display:none}
+.center-msg h2{font-family:Bungee,sans-serif;font-size:clamp(24px,5vw,44px);margin:0 0 10px;line-height:1}
+.center-msg p{color:#d7dde5;max-width:480px;margin:0 auto 16px;line-height:1.5;font-size:15px}
+.touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:12px;padding-bottom:calc(12px + var(--bottom-pad));pointer-events:none}
+.touch[hidden]{display:none}
+.touch .cluster{display:flex;gap:10px;pointer-events:auto}
+.tbtn{width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(10,14,20,.62);color:#fff;font-size:20px;font-weight:900;backdrop-filter:blur(3px);touch-action:none;user-select:none;-webkit-user-select:none}
+.tbtn:active{background:var(--accent)}
+.controls-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;background:transparent;padding:9px 14px;font-weight:800;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stage{aspect-ratio:4/3}}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{margin:0 0 8px;font-size:19px;letter-spacing:-.01em}
+.panel p,.panel li{color:var(--muted);line-height:1.55;font-size:14.5px}
+.panel ul,.panel ol{margin:8px 0 0;padding-left:20px}
+.map{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.map th,.map td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.map th{font-family:"IBM Plex Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel2);border:1.5px solid var(--line);border-bottom-width:3px;padding:1px 6px;border-radius:6px;font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.price{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.price strong{font-family:Bungee,sans-serif;font-size:42px;color:var(--good)}
+.filebox{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--panel2)}
+.filebox input{max-width:100%}
+#dosStage{width:100%;min-height:320px;background:#000;border-radius:10px;overflow:hidden;margin-top:12px}
+#dosStage:empty{display:none}
+.note{font-size:13px;color:var(--muted);line-height:1.5}
+.notice{margin-top:14px;background:#fff3cd;border:2px solid #8a6d00;color:#3d2e00;border-radius:14px;padding:16px 18px}
+@media (prefers-color-scheme: dark){.notice{background:#2e2503;border-color:var(--accent2);color:#ffe9a8}}
+.notice h2{margin:0 0 6px;font-size:17px}
+.notice p{margin:0;line-height:1.55;font-size:14.5px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
+.step{background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.step b{display:block;font-family:"IBM Plex Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:5px}
+.step span{font-size:14px;line-height:1.45;color:var(--ink)}
+.filebox.dragover{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 8%, var(--panel2))}
+.added{margin-top:12px;text-align:left}
+.added h3{margin:0 0 6px;font-size:13px;font-family:"IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.added ul{margin:0;padding-left:18px}
+.added li{font-size:14px;color:var(--ink);padding:3px 0}
+.statusline{font-family:"IBM Plex Mono",monospace;font-size:12.5px;margin-top:10px;min-height:18px}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <div class="title">NEON CITY <span>FULLSCREEN</span></div>
+      <div class="sub">A Duke-style run-and-gun platformer built for your phone screen — fills the display, works with a Bluetooth gamepad, and has no ads. Plus one <strong>Add a game</strong> loader for your own DOS games — Duke episodes or anything else.</div>
+    </div>
+    <div class="pills">
+      <span class="pill"><span class="dot" id="padDot"></span><span id="padStatus">Gamepad: not connected</span></span>
+      <span class="pill"><span class="dot" id="fsDot"></span><span id="fsStatus">Display: windowed</span></span>
+    </div>
+  </div>
+
+  <div class="stage-shell">
+    <div class="stage" id="stage">
+      <canvas id="game" width="960" height="540" aria-label="Playable fullscreen platformer game"></canvas>
+      <div class="hud" id="hud" style="display:none">
+        <div class="hud-box">♥ <b id="hudHealth">100</b> &nbsp; SCORE <b id="hudScore">0</b></div>
+        <div class="hud-box">🤖 <b id="hudBots">0</b> left &nbsp; 🔑 <b id="hudKey">—</b></div>
+      </div>
+      <div class="center-msg" id="overlay">
+        <div>
+          <h2 id="ovTitle">READY?</h2>
+          <p id="ovText">Blast the patrol bots, grab the red keycard, and reach the exit door. Connect a Bluetooth controller and press any button — the touch controls hide themselves.</p>
+          <button class="btn primary" id="startBtn">▶ &nbsp;Play fullscreen</button>
+          <div style="margin-top:10px"><button class="btn ghost small" id="startWindowBtn">Play in this window</button></div>
+        </div>
+      </div>
+      <div class="touch" id="touchControls" hidden>
+        <div class="cluster">
+          <button class="tbtn" data-k="left" aria-label="Move left">◀</button>
+          <button class="tbtn" data-k="right" aria-label="Move right">▶</button>
+        </div>
+        <div class="cluster">
+          <button class="tbtn" data-k="fire" aria-label="Fire">●</button>
+          <button class="tbtn" data-k="jump" aria-label="Jump">▲</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="seg" role="group" aria-label="Game mode">
+      <button id="modeGame" aria-pressed="true">Built-in game</button>
+      <button id="modeDos" aria-pressed="false">Add a game (DOS)</button>
+    </div>
+    <button class="btn" id="fsBtn">⛶ Go fullscreen</button>
+    <button class="btn primary" id="installBtn" type="button">📲 Install app</button>
+    <button class="btn ghost" id="pauseBtn">Pause</button>
+    <button class="btn ghost" id="restartBtn">Restart level</button>
+    <button class="btn ghost" id="touchToggle">Touch controls: auto</button>
+    <button class="btn ghost" id="soundBtn">Sound: on</button>
+  </div>
+  <div class="statusline" id="statusLine">Tip: on Android, pair your controller in Bluetooth settings first, then press any button on it here.</div>
+
+  <section id="dosPanel" hidden>
+    <div class="panel" style="margin-top:18px">
+      <h2>Add a game — one loader for every DOS game you own</h2>
+      <p><strong>You do not need a different app for each game, and you don't need to ask for a rebuild.</strong> This is the add-file spot you asked for. It is a general DOSBox loader: give it a <strong>.zip</strong> of any DOS game and it runs that game right here, fullscreen. Load a different zip and it simply replaces the game that's running — one game at a time, as many times as you like.</p>
+      <div class="steps">
+        <div class="step"><b>Step 1 — Get the zip</b><span>Download or buy the game and keep its .zip on your phone (for example in Downloads). Don't unzip it yourself.</span></div>
+        <div class="step"><b>Step 2 — Add it here</b><span>Tap <em>Choose file</em> below (or drag the zip onto the box) and pick that .zip. It starts in DOSBox in this panel.</span></div>
+        <div class="step"><b>Step 3 — Play fullscreen</b><span>Tap the DOS screen once so it captures your keys / controller, then use <em>Go fullscreen</em> above. To switch games, just add another zip.</span></div>
+      </div>
+      <table class="map">
+        <tr><th>What you want to add</th><th>What to load</th></tr>
+        <tr><td><strong>Episode 1 — Shrapnel City</strong> (shareware)</td><td><kbd>dn1.zip</kbd> from DOS Games Archive (linked below). Contains <kbd>DN1.EXE</kbd>.</td></tr>
+        <tr><td><strong>Episodes 2 &amp; 3</strong> — <em>Mission: Moonbase</em> &amp; <em>Trapped in the Future</em> (paid)</td><td>The zip from your purchased copy. Same loader, same steps — no new app, no rebuild. If your copy arrives as loose files instead of a zip, put the game's files (with its .EXE at the top level) into a single .zip first.</td></tr>
+        <tr><td><strong>A completely different DOS game</strong></td><td>That game's .zip, with its .EXE at the top level of the archive. If it runs in DOSBox, it runs here. Each game's own keys apply — check its manual; platformers usually use arrows + Ctrl / Alt / Space.</td></tr>
+      </table>
+      <div class="filebox" id="filebox">
+        <p style="margin:0 0 10px"><strong>Add a game: drop a .zip here, or pick one:</strong></p>
+        <input type="file" id="dosFile" accept=".zip,application/zip">
+        <div class="statusline" id="dosStatus">Nothing loaded yet. Your file stays on your phone — it isn't uploaded anywhere.</div>
+        <div class="added" id="addedBox" hidden>
+          <h3>Added this session</h3>
+          <ul id="addedList"></ul>
+          <p class="note" style="margin:6px 0 0">This list is just a reminder for this visit. The page can't keep your game files — keep the zips in your phone's Downloads / Drive and re-add the one you want whenever you play. That's also why there's no “library” to fill up or break.</p>
+          <div style="margin-top:10px"><button class="btn ghost small" id="loadAnotherBtn" type="button">Add / switch to another game</button></div>
+        </div>
+      </div>
+      <div id="dosStage"></div>
+      <p class="note">DOSBox in the browser is powered by the open-source js-dos project. If a zip doesn't start, the usual cause is the .EXE being buried inside a folder inside the zip — re-zip so the .EXE sits at the top level, then try again. For Duke, the controller mapping below applies: D-pad / left stick to move, A to jump, X to fire; other games use their own original keys.</p>
+    </div>
+  </section>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Bluetooth controller — the whole point</h2>
+      <p>Xbox, PlayStation, Switch Pro and 8BitDo controllers all pair with Android the normal way. Once connected, this page reads them directly — no on-screen D-pad needed.</p>
+      <table class="map">
+        <tr><th>Controller</th><th>In game</th><th>Keyboard</th></tr>
+        <tr><td>D-pad / left stick</td><td>Move &amp; aim up</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> / <kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd></td></tr>
+        <tr><td><strong>A</strong> (bottom button)</td><td>Jump</td><td><kbd>Space</kbd> / <kbd>Z</kbd></td></tr>
+        <tr><td><strong>X</strong> or <strong>B</strong></td><td>Fire</td><td><kbd>X</kbd> / <kbd>Ctrl</kbd></td></tr>
+        <tr><td><strong>Start / Menu</strong></td><td>Pause</td><td><kbd>P</kbd> / <kbd>Esc</kbd></td></tr>
+      </table>
+      <ol>
+        <li>Put the controller in pairing mode, pair it in your phone's Bluetooth settings.</li>
+        <li>Come back here and press any button — the status pill at the top turns green and names your controller.</li>
+        <li>Tap <strong>Play fullscreen</strong>. Touch controls disappear automatically while a gamepad is connected.</li>
+      </ol>
+    </div>
+
+    <div class="panel" id="installPanel">
+      <h2>Install it on your home screen</h2>
+      <p style="margin-top:0"><button class="btn primary" id="installBtn2" type="button">📲 Install app</button></p>
+      <div class="statusline" id="installStatus" style="margin-top:0">This page is an installable web app — no app store, no ads.</div>
+      <p><strong>On Android (Chrome):</strong></p>
+      <ol>
+        <li>Make sure you're in <strong>Chrome itself</strong>. If you opened this inside Muse or another app's built-in browser, use its menu to choose <em>Open in Chrome</em> first — the built-in browser never shows an install option.</li>
+        <li>Tap <strong>Install app</strong> above. If Chrome pops up an install prompt, tap <strong>Install</strong>.</li>
+        <li>No prompt? Tap Chrome's <strong>three dots ⋮</strong> (top-right), then <strong>Install app</strong> — on some versions it's under <strong>Save and share → Install page as app</strong> or <strong>Add to Home screen</strong> — then confirm.</li>
+        <li>Still nothing in the menu? Browse and play on this page for about half a minute, then check the menu again — Chrome offers install once it sees the page is a real app. Reloading the page once can also help.</li>
+      </ol>
+      <p><strong>On iPhone (Safari):</strong> tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</p>
+      <p>Once installed it gets its own home-screen icon and opens fullscreen with no browser bars — connect your controller (Bluetooth or a plug-in one like Backbone) and play. Best held sideways, in landscape.</p>
+      <p><strong>Playing offline:</strong> once this page has loaded once, the built-in Neon City game is saved on your phone and plays with no connection at all. The <strong>Add a game (DOS)</strong> mode is different — the first time you use it, it needs internet to load the DOSBox engine (js-dos) from its CDN. Your game zips are read straight from your phone every time: they're never uploaded, and there's nothing to re-download.</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Get Episode 1 &amp; back up this player</h2>
+      <p><strong>Where to get Episode 1:</strong> <a href="https://www.dosgamesarchive.com/download/duke-nukem" target="_blank" rel="noopener">DOS Games Archive — Duke Nukem download</a>. They list <kbd>dn1.zip</kbd>, the shareware release of Episode 1, <em>Shrapnel City</em>. Keep the zip in your phone's Downloads, then load it with <strong>Add a game (DOS)</strong> above.</p>
+      <p><strong>Backup copy:</strong> download this page as a single HTML file and save it in Google Drive next to your game zips:</p>
+      <p><button class="btn small" id="backupBtn" type="button">⬇ Download a backup copy (.html)</button></p>
+      <p class="note">Drive is storage, not an app host — for playing day-to-day, use the installed home-screen app or this page. The Drive copy is your spare.</p>
+    </div>
+  </div>
+
+  <footer>An original fullscreen tribute game plus one add-a-game DOS loader for any DOS game you own. Not affiliated with Apogee / 3D Realms; the original game files are theirs, which is why the loader uses your own copies.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+var W=960,H=540, TILE=48;
+var statusLine=document.getElementById('statusLine');
+function say(t){ statusLine.textContent=t; }
+
+/* ---------- audio (tiny synth, no files) ---------- */
+var audioCtx=null, soundOn=true;
+function beep(f,d,type,v){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'square'; o.frequency.value=f;
+    g.gain.setValueAtTime(v||0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+(d||0.08));
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+(d||0.08));
+  }catch(e){}
+}
+
+/* ---------- level ---------- */
+/* Legend: # solid, = platform, ^ spikes, K keycard, S soda, D door, B bot spawn, P player, . empty */
+var MAP=[
+"................................................................................",
+"................................................................................",
+"................................................................................",
+"............................=====...............................................",
+"..................S.............................................................",
+"..........P......#####.............B..........=====..........B..................",
+"###############..........##################...........##################........",
+"................................................................................",
+"...........................................K....................................",
+".........................................#####..........B...........S..........",
+".....B...........=====..........#################..........#############........",
+"#################..........########.............................................................",
+"................................................................................",
+".............................B....................=====..........B............D.",
+"==========..........##################..........##########..........############",
+"................................................................................"];
+var LEVEL_W=80, LEVEL_H=16;
+var solids=[], spikes=[], pickups=[], bots=[], door=null;
+function buildLevel(){
+  solids=[]; spikes=[]; pickups=[]; bots=[]; door=null;
+  for(var y=0;y<LEVEL_H;y++){
+    var row=MAP[y]||"";
+    for(var x=0;x<LEVEL_W;x++){
+      var c=row.charAt(x);
+      var px=x*TILE, py=y*TILE;
+      if(c==='#'||c==='=') solids.push({x:px,y:py,w:TILE,h:TILE,plat:c==='='});
+      else if(c==='K') pickups.push({x:px+10,y:py+12,w:28,h:22,type:'key',taken:false});
+      else if(c==='S') pickups.push({x:px+14,y:py+10,w:20,h:28,type:'soda',taken:false});
+      else if(c==='B') bots.push(mkBot(px,py));
+      else if(c==='D') door={x:px+4,y:py-48,w:40,h:96};
+    }
+  }
+}
+function mkBot(x,y){ return {x:x+6,y:y+10,w:36,h:38,vx:55,dir:1,hp:2,cool:0,dead:false,minX:x-110,maxX:x+110}; }
+
+/* ---------- state ---------- */
+var player, bullets, ebullets, camX, score, running=false, paused=false, won=false, over=false, keys={}, touch={}, pad={};
+function reset(){
+  buildLevel();
+  player={x:10*TILE,y:5*TILE-46,w:30,h:46,vx:0,vy:0,face:1,onGround:false,health:100,hasKey:false,hurt:0,fireCool:0};
+  bullets=[]; ebullets=[]; camX=0; score=0; won=false; over=false; paused=false;
+  updateHUD();
+}
+function updateHUD(){
+  document.getElementById('hudHealth').textContent=Math.max(0,Math.round(player?player.health:100));
+  document.getElementById('hudScore').textContent=score;
+  var left=bots.filter(function(b){return !b.dead;}).length;
+  document.getElementById('hudBots').textContent=left;
+  document.getElementById('hudKey').textContent=(player&&player.hasKey)?'YES':'—';
+}
+
+/* ---------- input ---------- */
+document.addEventListener('keydown',function(e){
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].indexOf(e.key)>=0) e.preventDefault();
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==='p'||e.key==='Escape') togglePause();
+});
+document.addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
+function bindTouch(){
+  var btns=document.querySelectorAll('.tbtn');
+  btns.forEach(function(b){
+    var k=b.getAttribute('data-k');
+    function dn(e){ e.preventDefault(); touch[k]=true; }
+    function up(e){ e.preventDefault(); touch[k]=false; }
+    b.addEventListener('pointerdown',dn); b.addEventListener('pointerup',up);
+    b.addEventListener('pointercancel',up); b.addEventListener('pointerleave',up);
+    b.addEventListener('contextmenu',function(e){e.preventDefault();});
+  });
+}
+bindTouch();
+
+/* gamepad */
+var padName='', padConnected=false, touchMode='auto', prevStart=false;
+window.addEventListener('gamepadconnected',function(e){
+  padConnected=true; padName=e.gamepad.id;
+  document.getElementById('padDot').className='dot on';
+  document.getElementById('padStatus').textContent='Gamepad: '+padName.slice(0,34);
+  say('Controller connected: '+padName+'. Touch controls hidden — just play.');
+  applyTouchVisibility();
+});
+window.addEventListener('gamepaddisconnected',function(){
+  padConnected=false; padName='';
+  document.getElementById('padDot').className='dot';
+  document.getElementById('padStatus').textContent='Gamepad: not connected';
+  say('Controller disconnected. Touch controls are back.');
+  applyTouchVisibility();
+});
+function pollPad(){
+  pad={};
+  var gps=navigator.getGamepads?navigator.getGamepads():[];
+  for(var i=0;i<gps.length;i++){
+    var g=gps[i]; if(!g) continue;
+    var ax=g.axes[0]||0;
+    pad.left = ax<-0.35 || (g.buttons[14]&&g.buttons[14].pressed);
+    pad.right= ax> 0.35 || (g.buttons[15]&&g.buttons[15].pressed);
+    pad.up   = (g.axes[1]||0)<-0.5 || (g.buttons[12]&&g.buttons[12].pressed);
+    pad.jump = g.buttons[0]&&g.buttons[0].pressed;
+    pad.fire = (g.buttons[2]&&g.buttons[2].pressed)||(g.buttons[1]&&g.buttons[1].pressed);
+    var start=g.buttons[9]&&g.buttons[9].pressed;
+    if(start&&!prevStart) togglePause();
+    prevStart=!!start;
+    break;
+  }
+}
+function applyTouchVisibility(){
+  var tc=document.getElementById('touchControls');
+  var overlayVisible=!document.getElementById('overlay').hidden;
+  var show = !overlayVisible && (touchMode==='on' || (touchMode==='auto' && !padConnected));
+  tc.hidden=!show;
+}
+document.getElementById('touchToggle').addEventListener('click',function(){
+  touchMode = touchMode==='auto'?'on':(touchMode==='on'?'off':'auto');
+  this.textContent='Touch controls: '+touchMode;
+  applyTouchVisibility();
+});
+
+/* ---------- physics helpers ---------- */
+function hitSolid(b, nx, ny){
+  for(var i=0;i<solids.length;i++){
+    var s=solids[i];
+    if(nx < s.x+s.w && nx+b.w > s.x && ny < s.y+s.h && ny+b.h > s.y) return s;
+  }
+  return null;
+}
+function moveBody(b, dt){
+  var nx=b.x+b.vx*dt;
+  if(!hitSolid(b,nx,b.y)) b.x=nx; else b.vx=0;
+  var ny=b.y+b.vy*dt; b.onGround=false;
+  var s=hitSolid(b,b.x,ny);
+  if(!s){ b.y=ny; }
+  else{
+    if(b.vy>0){ b.y=s.y-b.h; b.onGround=true; }
+    else if(b.vy<0){ b.y=s.y+s.h; }
+    b.vy=0;
+  }
+  if(b.y>H+400){ b.y=H+400; }
+}
+
+/* ---------- game loop ---------- */
+var lastT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  var dt=Math.min(0.033,(t-lastT)/1000||0.016); lastT=t;
+  pollPad();
+  if(running&&!paused&&!won&&!over) step(dt);
+  draw();
+}
+function step(dt){
+  var left = keys['arrowleft']||keys['a']||touch.left||pad.left;
+  var right= keys['arrowright']||keys['d']||touch.right||pad.right;
+  var jump = keys[' ']||keys['z']||keys['arrowup']||keys['w']||touch.jump||pad.jump;
+  var fire = keys['x']||keys['control']||touch.fire||pad.fire;
+  var SPEED=250, p=player;
+  p.vx = left?-SPEED:(right?SPEED:0);
+  if(left) p.face=-1; if(right) p.face=1;
+  p.vy+=1500*dt; if(p.vy>820)p.vy=820;
+  if(jump&&p.onGround){ p.vy=-640; beep(300,0.09,'square',0.05); }
+  moveBody(p,dt);
+  /* world floor */
+  var floorY=15*TILE;
+  /* spikes */
+  if(p.hurt>0)p.hurt-=dt;
+  for(var i=0;i<spikes.length;i++){}
+  /* fire */
+  p.fireCool-=dt;
+  if(fire&&p.fireCool<=0){
+    p.fireCool=0.22;
+    bullets.push({x:p.x+p.w/2+(p.face*18),y:p.y+16,w:10,h:4,vx:p.face*620});
+    beep(880,0.05,'square',0.04);
+  }
+  /* bullets */
+  bullets=bullets.filter(function(b){
+    b.x+=b.vx*dt;
+    if(hitSolid(b,b.x,b.y)) return false;
+    for(var j=0;j<bots.length;j++){
+      var bot=bots[j]; if(bot.dead) continue;
+      if(b.x<bot.x+bot.w&&b.x+b.w>bot.x&&b.y<bot.y+bot.h&&b.y+b.h>bot.y){
+        bot.hp--; beep(180,0.07,'sawtooth',0.06);
+        if(bot.hp<=0){bot.dead=true;score+=100;beep(120,0.18,'sawtooth',0.07);}
+        updateHUD(); return false;
+      }
+    }
+    return Math.abs(b.x-p.x)<1100;
+  });
+  /* bots */
+  bots.forEach(function(bot){
+    if(bot.dead) return;
+    bot.x+=bot.dir*bot.vx*dt;
+    if(bot.x<bot.minX){bot.x=bot.minX;bot.dir=1;}
+    if(bot.x>bot.maxX){bot.x=bot.maxX;bot.dir=-1;}
+    bot.cool-=dt;
+    var dx=p.x-bot.x;
+    if(Math.abs(dx)<330 && Math.abs(p.y-bot.y)<70 && bot.cool<=0){
+      bot.cool=1.4;
+      ebullets.push({x:bot.x+bot.w/2,y:bot.y+14,w:8,h:4,vx:(dx>0?1:-1)*300});
+      beep(520,0.05,'square',0.03);
+    }
+    if(p.hurt<=0 && p.x<bot.x+bot.w&&p.x+p.w>bot.x&&p.y<bot.y+bot.h&&p.y+p.h>bot.y){
+      hurt(12);
+    }
+  });
+  ebullets=ebullets.filter(function(b){
+    b.x+=b.vx*dt;
+    if(hitSolid(b,b.x,b.y)) return false;
+    if(b.x<p.x+p.w&&b.x+b.w>p.x&&b.y<p.y+p.h&&b.y+b.h>p.y){ hurt(8); return false; }
+    return Math.abs(b.x-p.x)<900;
+  });
+  /* pickups */
+  pickups.forEach(function(pk){
+    if(pk.taken) return;
+    if(p.x<pk.x+pk.w&&p.x+p.w>pk.x&&p.y<pk.y+pk.h&&p.y+p.h>pk.y){
+      pk.taken=true;
+      if(pk.type==='key'){ p.hasKey=true; score+=250; beep(660,0.12,'square',0.06); say('Keycard grabbed — head for the exit door on the far right.'); }
+      else { p.health=Math.min(100,p.health+30); score+=50; beep(740,0.1,'square',0.05); }
+      updateHUD();
+    }
+  });
+  /* fell off world */
+  if(p.y>LEVEL_H*TILE+80){ hurt(25); p.x=Math.max(0,p.x-200); p.y=4*TILE; p.vy=0; }
+  /* door */
+  if(door && p.hasKey && p.x<door.x+door.w&&p.x+p.w>door.x&&p.y<door.y+door.h&&p.y+p.h>door.y){
+    won=true; score+=500; updateHUD();
+    showOverlay('LEVEL CLEAR!','Score: '+score+'. You grabbed the keycard, cleared the bots and made the exit. Hit restart to run it again faster.');
+    beep(523,0.12,'square',0.06); setTimeout(function(){beep(659,0.12,'square',0.06);},130); setTimeout(function(){beep(784,0.2,'square',0.06);},260);
+  } else if(door && !p.hasKey && p.x<door.x+door.w&&p.x+p.w>door.x&&p.y<door.y+door.h&&p.y+p.h>door.y){
+    say('The exit door is locked — find the red keycard first (it is up on a ledge mid-level).');
+  }
+  /* camera */
+  var target=p.x+p.w/2-W/2;
+  var maxCam=LEVEL_W*TILE-W;
+  camX=Math.max(0,Math.min(maxCam,target));
+  updateHUD();
+}
+function hurt(n){
+  if(player.hurt>0&&n<20) return;
+  player.health-=n; player.hurt=0.7; beep(110,0.15,'sawtooth',0.08); updateHUD();
+  if(player.health<=0){ over=true; showOverlay('GAME OVER','Score: '+score+'. The bots got you this time — restart and try a cleaner run.'); }
+}
+
+/* ---------- draw ---------- */
+function draw(){
+  ctx.fillStyle='#0a1424'; ctx.fillRect(0,0,W,H);
+  /* parallax skyline */
+  ctx.fillStyle='#101f38';
+  for(var i=0;i<14;i++){ var bx=((i*170-(camX*0.3)%170)+W)%(W+170)-85; ctx.fillRect(bx,190,110,350); }
+  ctx.fillStyle='#ffd23f';
+  for(var j=0;j<40;j++){ var wx=((j*97-(camX*0.3)%97)+W)%W, wy=215+(j%5)*46; ctx.fillRect(wx,wy,7,10); }
+  ctx.fillStyle='#e10600'; ctx.fillRect(0,0,W,6);
+  /* tiles */
+  solids.forEach(function(s){
+    var x=s.x-camX; if(x<-TILE||x>W) return;
+    ctx.fillStyle=s.plat?'#ffb400':'#2e4a67'; ctx.fillRect(x,s.y,s.w,s.h);
+    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(x,s.y,s.w,5);
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(x,s.y+s.h-6,s.w,6);
+  });
+  /* door */
+  if(door){ var dx=door.x-camX;
+    ctx.fillStyle=player&&player.hasKey?'#0a7a42':'#7a1622'; ctx.fillRect(dx,door.y,door.w,door.h);
+    ctx.fillStyle='#fff'; ctx.font='bold 11px monospace'; ctx.textAlign='center';
+    ctx.fillText(player&&player.hasKey?'OPEN':'EXIT',dx+door.w/2,door.y+20); ctx.textAlign='left';
+  }
+  /* pickups */
+  pickups.forEach(function(pk){ if(pk.taken) return; var x=pk.x-camX; if(x<-60||x>W) return;
+    if(pk.type==='key'){ ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y,pk.w,pk.h); ctx.fillStyle='#fff'; ctx.fillRect(x+5,pk.y+5,8,12); }
+    else { ctx.fillStyle='#e8f4ff'; ctx.fillRect(x,pk.y,pk.w,pk.h); ctx.fillStyle='#e10600'; ctx.fillRect(x,pk.y+4,pk.w,7); ctx.fillStyle='#111'; ctx.font='bold 9px monospace'; ctx.fillText('POP',x+1,pk.y+24); }
+  });
+  /* bots */
+  bots.forEach(function(b){ if(b.dead) return; var x=b.x-camX; if(x<-80||x>W) return;
+    ctx.fillStyle='#8b98a8'; ctx.fillRect(x,b.y,b.w,b.h);
+    ctx.fillStyle='#26303c'; ctx.fillRect(x+4,b.y+26,b.w-8,12);
+    ctx.fillStyle='#e10600'; ctx.fillRect(x+(b.dir>0?22:6),b.y+8,8,8);
+    ctx.fillStyle='#ffb400'; ctx.fillRect(x+13,b.y-8,10,8);
+  });
+  /* bullets */
+  ctx.fillStyle='#ffe45e'; bullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y,b.w,b.h); });
+  ctx.fillStyle='#ff5a4e'; ebullets.forEach(function(b){ ctx.fillRect(b.x-camX,b.y,b.w,b.h); });
+  /* player */
+  if(player){ var px=player.x-camX, py=player.y;
+    if(!(player.hurt>0 && Math.floor(performance.now()/90)%2===0)){
+      ctx.fillStyle='#1c4fd6'; ctx.fillRect(px+4,py+26,9,20); ctx.fillRect(px+17,py+26,9,20); /* legs */
+      ctx.fillStyle='#e8e8e8'; ctx.fillRect(px+2,py+10,26,18); /* shirt */
+      ctx.fillStyle='#e10600'; ctx.fillRect(px+2,py+10,26,5); /* stripe */
+      ctx.fillStyle='#f2c79b'; ctx.fillRect(px+6,py-2,18,13); /* head */
+      ctx.fillStyle='#ffd23f'; ctx.fillRect(px+5,py-6,20,6); /* blond flat-top */
+      ctx.fillStyle='#222'; var gx=player.face>0?px+26:px-6; ctx.fillRect(gx,py+15,12,6); /* gun */
+      ctx.fillStyle='#f2c79b'; ctx.fillRect(player.face>0?px+22:px-2,py+14,7,6); /* hand */
+    }
+  }
+  if(paused&&running){ ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.font='bold 34px monospace'; ctx.textAlign='center'; ctx.fillText('PAUSED',W/2,H/2); ctx.textAlign='left'; }
+}
+
+/* ---------- overlay / controls ---------- */
+var overlay=document.getElementById('overlay');
+function showOverlay(t,txt){ document.getElementById('ovTitle').textContent=t; document.getElementById('ovText').textContent=txt; overlay.hidden=false; document.getElementById('hud').style.display='none'; applyTouchVisibility(); }
+function hideOverlay(){ overlay.hidden=true; document.getElementById('hud').style.display=''; applyTouchVisibility(); }
+function startGame(full){
+  reset(); running=true; hideOverlay();
+  if(full) goFullscreen();
+  say('Game on. '+(padConnected?'Controller live — no touch controls needed.':'Keyboard, touch, or connect a controller any time.'));
+  beep(440,0.08,'square',0.05);
+}
+document.getElementById('startBtn').addEventListener('click',function(){ startGame(true); });
+document.getElementById('startWindowBtn').addEventListener('click',function(){ startGame(false); });
+document.getElementById('restartBtn').addEventListener('click',function(){ startGame(false); });
+function togglePause(){ if(!running) return; paused=!paused; say(paused?'Paused.':'Resumed.'); }
+document.getElementById('pauseBtn').addEventListener('click',togglePause);
+document.getElementById('soundBtn').addEventListener('click',function(){ soundOn=!soundOn; this.textContent='Sound: '+(soundOn?'on':'off'); if(soundOn)beep(660,0.06,'square',0.05); });
+
+/* fullscreen */
+var stage=document.getElementById('stage');
+function goFullscreen(){
+  var p = stage.requestFullscreen ? stage.requestFullscreen() : null;
+  if(p&&p.catch)p.catch(function(){ say('Fullscreen was blocked by the browser — the game still fills this window.'); });
+  try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){}); }catch(e){}
+}
+document.getElementById('fsBtn').addEventListener('click',goFullscreen);
+document.addEventListener('fullscreenchange',function(){
+  var fs=!!document.fullscreenElement;
+  document.getElementById('fsDot').className='dot'+(fs?' on':'');
+  document.getElementById('fsStatus').textContent='Display: '+(fs?'fullscreen':'windowed');
+});
+
+/* mode toggle + DOS loader */
+var dosLoaded=false;
+document.getElementById('modeGame').addEventListener('click',function(){
+  this.setAttribute('aria-pressed','true'); document.getElementById('modeDos').setAttribute('aria-pressed','false');
+  document.getElementById('dosPanel').hidden=true;
+});
+document.getElementById('modeDos').addEventListener('click',function(){
+  this.setAttribute('aria-pressed','true'); document.getElementById('modeGame').setAttribute('aria-pressed','false');
+  document.getElementById('dosPanel').hidden=false;
+  document.getElementById('dosPanel').scrollIntoView({behavior:'smooth',block:'start'});
+});
+var addedGames=[];
+function noteAdded(name){
+  if(addedGames.indexOf(name)<0) addedGames.push(name);
+  var box=document.getElementById('addedBox'), list=document.getElementById('addedList');
+  box.hidden=false; list.innerHTML='';
+  addedGames.forEach(function(n){
+    var li=document.createElement('li');
+    li.textContent=n+(n===name?' — running now':'');
+    list.appendChild(li);
+  });
+}
+function loadDosFile(f){
+  var st=document.getElementById('dosStatus');
+  if(!f) return;
+  if(!/\.zip$/i.test(f.name)){ st.textContent='“'+f.name+'” is not a .zip. This loader needs the game as a single .zip with its .EXE at the top level.'; return; }
+  var url=URL.createObjectURL(f);
+  st.textContent='Loading DOSBox for “'+f.name+'”…';
+  function runDos(){
+    try{
+      var el=document.getElementById('dosStage'); el.innerHTML='';
+      if(typeof Dos==='undefined'){ st.textContent='DOSBox (js-dos) could not be loaded — check your connection and try again. Your file was not uploaded.'; return; }
+      Dos(el,{wdosboxUrl:'https://v8.js-dos.com/latest/wdosbox.js'}).run(url);
+      dosLoaded=true; noteAdded(f.name);
+      st.textContent='Running “'+f.name+'” in DOSBox — it replaced whatever was loaded before. Tap the DOS screen once so it captures your keyboard / controller keys, then go fullscreen with the button above.';
+    }catch(e){ st.textContent='That file did not start in DOSBox. Make sure it is a .zip with the game .EXE at the top level, then try again.'; }
+  }
+  if(typeof Dos!=='undefined'){ runDos(); return; }
+  var s=document.createElement('script'); s.src='https://v8.js-dos.com/latest/js-dos.js';
+  var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://v8.js-dos.com/latest/js-dos.css';
+  document.head.appendChild(l);
+  s.onload=runDos; s.onerror=function(){ st.textContent='DOSBox (js-dos) could not be loaded — check your connection and try again. Your file was not uploaded.'; };
+  document.head.appendChild(s);
+}
+var dosInput=document.getElementById('dosFile');
+dosInput.addEventListener('change',function(){ loadDosFile(this.files&&this.files[0]); this.value=''; });
+var filebox=document.getElementById('filebox');
+['dragenter','dragover'].forEach(function(ev){ filebox.addEventListener(ev,function(e){ e.preventDefault(); filebox.classList.add('dragover'); }); });
+['dragleave','drop'].forEach(function(ev){ filebox.addEventListener(ev,function(e){ e.preventDefault(); filebox.classList.remove('dragover'); }); });
+filebox.addEventListener('drop',function(e){
+  var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  loadDosFile(f);
+});
+document.getElementById('loadAnotherBtn').addEventListener('click',function(){ dosInput.click(); });
+
+/* backup copy download (for Google Drive) */
+document.getElementById('backupBtn').addEventListener('click',function(){
+  var html='<!doctype html>\n'+document.documentElement.outerHTML;
+  var blob=new Blob([html],{type:'text/html'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='duke-nukem-fullscreen-player-backup.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+  say('Backup copy downloaded — save it to your Google Drive, ideally in the same folder as your game zips.');
+});
+
+/* init */
+reset(); running=false; applyTouchVisibility();
+if(navigator.getGamepads){ var gps=navigator.getGamepads(); for(var i=0;i<gps.length;i++){ if(gps[i]){ padConnected=true; document.getElementById('padDot').className='dot on'; document.getElementById('padStatus').textContent='Gamepad: '+gps[i].id.slice(0,34); applyTouchVisibility(); break; } } }
+requestAnimationFrame(loop);
+})();
+</script>
+<script>
+/* ---------- PWA: service worker + install prompt ---------- */
+(function(){
+"use strict";
+var swState='pending'; /* pending | registered | failed | unsupported */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').then(function(){
+      swState='registered';
+      if(!isStandalone() && !deferredPrompt){
+        setInstallStatus('✓ Install helper registered — Chrome can offer Install for this page, and the built-in game is saved for offline play. Tap Install app, or use Chrome’s ⋮ menu → Install app.');
+      }
+    }).catch(function(err){
+      swState='failed';
+      setInstallStatus('⚠ The install helper (sw.js) couldn’t load: '+(err&&err.message?err.message:String(err))+'. Chrome needs that file served next to this page before it will offer Install — the game still plays fine right here in the browser.');
+    });
+  });
+} else {
+  swState='unsupported';
+}
+var deferredPrompt=null;
+var installStatus=document.getElementById('installStatus');
+var installBtns=[document.getElementById('installBtn'),document.getElementById('installBtn2')];
+function setInstallStatus(t){ if(installStatus) installStatus.textContent=t; }
+function hideInstallBtns(){ installBtns.forEach(function(b){ if(b) b.hidden=true; }); }
+function isStandalone(){
+  return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)
+      || (window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches)
+      || window.navigator.standalone===true;
+}
+if(isStandalone()){
+  hideInstallBtns();
+  setInstallStatus('✓ You’re running the installed app — fullscreen, straight from your home screen.');
+}
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();
+  deferredPrompt=e;
+  setInstallStatus('Chrome is ready to install this as an app — tap Install app and confirm.');
+});
+window.addEventListener('appinstalled',function(){
+  deferredPrompt=null;
+  hideInstallBtns();
+  setInstallStatus('✓ Installed! Look for the Neon City icon on your home screen.');
+});
+function doInstall(){
+  if(deferredPrompt){
+    var showNativeInstall = deferredPrompt.prompt;
+    showNativeInstall.call(deferredPrompt);
+    deferredPrompt.userChoice.then(function(choice){
+      if(choice&&choice.outcome==='accepted'){
+        setInstallStatus('✓ Installed! Look for the Neon City icon on your home screen.');
+      } else {
+        setInstallStatus('Install cancelled — tap Install app again any time, or use Chrome’s ⋮ menu → Install app.');
+      }
+      deferredPrompt=null;
+    });
+    return;
+  }
+  if(swState==='failed'){
+    var failedPanel=document.getElementById('installPanel');
+    if(failedPanel) failedPanel.scrollIntoView({behavior:'smooth',block:'start'});
+    setInstallStatus('⚠ No install prompt: Chrome couldn’t load this page’s install helper (sw.js), so it isn’t offering Install for this page yet. The game still plays fine right here in the browser.');
+    return;
+  }
+  /* No native prompt available (in-app browser, iPhone, or Chrome hasn't
+     offered it yet): send the reader to the step-by-step panel instead. */
+  var panel=document.getElementById('installPanel');
+  if(panel) panel.scrollIntoView({behavior:'smooth',block:'start'});
+  setInstallStatus('No install prompt from this browser yet — follow the steps below. Key point: this only works in Chrome itself (or Safari on iPhone), not inside another app’s built-in browser.');
+}
+installBtns.forEach(function(b){ if(b) b.addEventListener('click',doInstall); });
+})();
+</script>
+</body>
+</html>
