@@ -206,7 +206,10 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
     <h3>Your games — saved on this phone</h3>
     <ul class="library" id="libraryList"></ul>
     <p class="note" id="libraryNote">No games saved yet. When a game loads successfully it is saved here, in this browser on this phone only — not on GitHub or in the cloud. Tap Play to start it again. If you clear this browser's storage, the list empties and you can add games again from Downloads.</p>
-    <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Tap <strong>Save</strong> in the player window any time to save your progress on this phone right away; the game also saves itself automatically every few seconds while you play. Closing the tab in the middle of a level without saving in the game can lose that unsaved progress.</p>
+    <p class="note"><strong>Your progress:</strong> when you save inside a game — Duke saves in the hallways between levels — that progress is kept on this phone and should still be there next time you play that game. Tap <strong>Save</strong> in the player window any time to save your progress on this phone right away; the game also saves itself automatically every few seconds while you play. Closing the tab in the middle of a level without saving in the game can lose that unsaved progress. You won't find a save file in your phone's Files app or Google Drive &mdash; saves live in this browser's storage on this phone only. Tap <strong>Check saves</strong> below to see the actual save files.</p>
+    <div style="margin-top:10px"><button class="btn ghost small" id="checkSavesBtn" type="button">Check saves</button><span class="note" id="saveCheckStatus" style="margin-left:8px"></span></div>
+    <ul class="library" id="saveCheckList"></ul>
+    <p class="note" id="saveCheckNote" hidden></p>
     <div style="margin-top:10px"><button class="btn ghost small" id="libraryAddBtn" type="button">Add a game</button></div>
   </div>
 
@@ -1187,10 +1190,116 @@ document.getElementById('dosSaveBtn').addEventListener('click',function(){
   var btn=document.getElementById('dosSaveBtn');
   try{
     var r=currentDosFs.syncFs();
-    if(r && r.then) r.then(function(){ say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); if(btn){ btn.classList.add('save-flash'); setTimeout(function(){ btn.classList.remove('save-flash'); },1200); } }).catch(function(){ say('Save did not finish - try again in a moment.'); dosToast('Save did not finish - try again'); });
-    else { say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); }
+    if(r && r.then) r.then(function(){ lastDosSyncAt=Date.now(); say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); if(btn){ btn.classList.add('save-flash'); setTimeout(function(){ btn.classList.remove('save-flash'); },1200); } if(saveCheckShown) checkDosSaves(); }).catch(function(){ say('Save did not finish - try again in a moment.'); dosToast('Save did not finish - try again'); });
+    else { lastDosSyncAt=Date.now(); say('Progress saved on this phone.'); dosToast('Progress saved on this phone'); if(saveCheckShown) checkDosSaves(); }
   }catch(e){ say('Save did not finish - try again in a moment.'); dosToast('Save did not finish - try again'); }
 });
+/* ---------- Check saves: prove a DOS save actually exists, without reopening the game ----------
+   There is NO save file in the phone's Files app or Google Drive to check - saves live
+   in this browser's IndexedDB storage (the persistent DOSBox folder, e.g. '/dn1').
+   So this button reads the real files back out of the DOSBox filesystem and lists them.
+   Read path (verified against the js-dos 6.22 source): DosFS keeps the Emscripten FS
+   as `fs` (constructor: this.fs = dos.FS), so currentDosFs.fs.readdir / .stat /
+   .isDir are the real Emscripten File System API - not an invented js-dos method.
+   Duke Nukem 1 writes its saves as SAVED1.DN1 ... SAVED9.DN1 (9 slots, F1 then S in
+   a blue hallway), plus HIGHS.DN1 / KEYS.DN1 / USERDEMO.DN1 when you quit. Other DOS
+   games are matched by the generic save patterns below. Nothing is faked: if the FS
+   cannot be read, the note says so plainly instead of claiming a save exists. */
+function formatDosBytes(n){ n=+n||0; if(n<1024) return n+' B'; if(n<1048576) return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(2)+' MB'; }
+function formatDosTime(t){ try{ var d=(t instanceof Date)?t:new Date(t); if(isNaN(d.getTime())) return ''; return d.toLocaleString(); }catch(e){ return ''; } }
+function walkDosDir(emFs, path, out, depth){
+  if(depth>3) return;
+  var names;
+  try{ names=emFs.readdir(path); }catch(e){ return; }
+  names.forEach(function(n){
+    if(n==='.'||n==='..') return;
+    var p=(path==='/'?'/'+n:path+'/'+n);
+    var st;
+    try{ st=emFs.stat(p); }catch(e){ return; }
+    var isDir=false;
+    try{ isDir=emFs.isDir ? emFs.isDir(st.mode) : ((st.mode & 61440)===16384); }catch(e){ isDir=false; }
+    if(isDir){ walkDosDir(emFs,p,out,depth+1); return; }
+    var ms=0;
+    try{ var mt=st.mtime; ms=(mt instanceof Date)?mt.getTime():new Date(mt).getTime(); }catch(e){}
+    out.push({path:p,name:n,size:st.size||0,mtime:ms});
+  });
+}
+function isDosSaveName(n){
+  var u=(n||'').toUpperCase();
+  if(/^SAVED\d+\.DN[123]$/.test(u)) return true;
+  if(/^SAVED\d+\.(SAV|GAM)$/.test(u)) return true;
+  if(/\.SAV$/.test(u)) return true;
+  if(/^SAVE\d*$/.test(u)) return true;
+  return false;
+}
+function isDosGameWrittenName(n){
+  return /^(HIGHS|KEYS|USERDEMO)\.DN[123]$/.test((n||'').toUpperCase());
+}
+function checkDosSaves(){
+  saveCheckShown=true;
+  var statusEl=document.getElementById('saveCheckStatus');
+  var listEl=document.getElementById('saveCheckList');
+  var noteEl=document.getElementById('saveCheckNote');
+  var btn=document.getElementById('checkSavesBtn');
+  if(!listEl || !noteEl) return;
+  if(btn) btn.disabled=true;
+  listEl.innerHTML=''; noteEl.hidden=true; noteEl.textContent='';
+  function done(msg){ if(statusEl) statusEl.textContent=msg||''; if(btn) btn.disabled=false; }
+  function showNote(t){ noteEl.hidden=false; noteEl.textContent=t; }
+  if(!currentDosSlug){
+    showNote('No DOS game has been loaded yet. Add a game first, save inside the game, then tap Check saves.');
+    done(''); return;
+  }
+  var gameName=currentDosDisplayName||currentDosSlug;
+  if(statusEl) statusEl.textContent='Syncing, then checking '+gameName+'\u2026';
+  function doList(){
+    var emFs=null;
+    try{ emFs=currentDosFs && currentDosFs.fs; }catch(e){}
+    if(!emFs || typeof emFs.readdir!=='function' || typeof emFs.stat!=='function'){
+      var syncTxt=lastDosSyncAt?('Last sync: '+formatDosTime(lastDosSyncAt)+'. '):'';
+      showNote('The save file list could not be read from the DOSBox filesystem in this browser ('+syncTxt+'folder /'+currentDosSlug+'). To verify instead: save inside the game (Duke: in a blue hallway, press F1, then S, pick a slot 1\u20139), tap Save, close the player, reopen it, load '+gameName+' and choose Restore from the title screen \u2014 if your save is listed there, it worked. Saves live in this browser\u2019s storage on this phone only; there is no save file in the Files app or Google Drive to check.');
+      done('Could not read the save list.'); return;
+    }
+    var all=[];
+    try{ walkDosDir(emFs,'/'+currentDosSlug,all,0); }catch(e){}
+    all=all.filter(function(f){ return f.name.toLowerCase()!=='state.fs'; });
+    var saves=all.filter(function(f){ return isDosSaveName(f.name); });
+    var written=all.filter(function(f){ return isDosGameWrittenName(f.name); });
+    saves.sort(function(a,b){ return (b.mtime||0)-(a.mtime||0) || (a.name<b.name?-1:1); });
+    var syncTime=lastDosSyncAt?formatDosTime(lastDosSyncAt):'just now';
+    if(!saves.length){
+      done('No save files found for '+gameName+'.');
+      var extra=written.length?(' Found only '+written.map(function(f){ return f.name; }).join(', ')+' \u2014 high scores / keys / demo, written when you quit, not save slots.'):'';
+      showNote('No save files found for this game yet \u2014 save inside the game first (Duke: use a hallway save \u2014 in a blue corridor between levels, press F1, then S, then pick a slot 1\u20139), then tap Save, then Check saves again.'+extra+' Saves live in this browser\u2019s storage on this phone only (folder /'+currentDosSlug+'); there is no save file in the Files app or Google Drive to check.');
+      return;
+    }
+    saves.forEach(function(f){
+      var li=document.createElement('li');
+      var nm=document.createElement('span'); nm.className='lib-name';
+      nm.textContent=f.name;
+      var sm=document.createElement('small');
+      var rel=f.path.replace('/'+currentDosSlug+'/','').replace('/'+currentDosSlug,'');
+      sm.textContent=(rel && rel!==f.name ? rel+' \u00b7 ' : '')+formatDosBytes(f.size)+(f.mtime?' \u00b7 saved '+formatDosTime(f.mtime):'');
+      nm.appendChild(sm);
+      li.appendChild(nm);
+      listEl.appendChild(li);
+    });
+    done('Found '+saves.length+' save file'+(saves.length===1?'':'s')+' for '+gameName+' \u2014 last synced '+syncTime+'.');
+    var wTxt=written.length?(' Also found '+written.map(function(f){ return f.name; }).join(', ')+' \u2014 high scores / keys / demo, written when you quit, not save slots.'):'';
+    showNote('These files live in this browser\u2019s storage on this phone only (folder /'+currentDosSlug+'), not in the Files app or Google Drive. They should still be there next time you load this game \u2014 pick Restore from the title screen to use one.'+wTxt);
+  }
+  /* Force a sync first so a save made seconds ago is in storage before we list. */
+  if(dosActive && currentDosFs && typeof currentDosFs.syncFs==='function'){
+    try{
+      var r=currentDosFs.syncFs();
+      if(r && r.then){ r.then(function(){ lastDosSyncAt=Date.now(); doList(); }).catch(function(){ doList(); }); }
+      else { lastDosSyncAt=Date.now(); doList(); }
+    }catch(e){ doList(); }
+  } else {
+    doList();
+  }
+}
+document.getElementById('checkSavesBtn').addEventListener('click',function(){ checkDosSaves(); });
 window.addEventListener('pagehide',function(){
   try{ if(dosActive && currentDosFs && typeof currentDosFs.syncFs==='function') currentDosFs.syncFs(); }catch(e){}
 });
@@ -1331,6 +1440,7 @@ function noteAdded(name){
    the wrapper in DOSBox, run UNZIP.EXE on duke1.zip inside DOSBox, then run DN1.EXE. */
 var dosCi=null;
 var currentDosFs=null; /* DosFS for the running DOS game - used to force a save sync */
+var currentDosSlug='', currentDosDisplayName='', lastDosSyncAt=0, saveCheckShown=false; /* last loaded DOS game, for Check saves */
 var JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 var ZIPJS_URL='https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip.min.js';
 var JSDOS_URL='https://js-dos.com/6.22/current/js-dos.js';
@@ -1425,6 +1535,10 @@ function startDosGame(st, fileName, zipUrl, cmds, note, persistDir){
       });
       Dos(cv,{wdosboxUrl:JSDOS_WDOSBOX_URL}).ready(function(fs,main){
         currentDosFs=fs;
+        currentDosSlug=persistDir||''; currentDosDisplayName=friendlyDosName(fileName,''); lastDosSyncAt=0; saveCheckShown=false;
+        var scL=document.getElementById('saveCheckList'); if(scL) scL.innerHTML='';
+        var scN=document.getElementById('saveCheckNote'); if(scN){ scN.hidden=true; scN.textContent=''; }
+        var scS=document.getElementById('saveCheckStatus'); if(scS) scS.textContent='';
         /* Persistence (js-dos 6.22 docs): the DOSBox filesystem is in-memory and
            is lost on reload — UNLESS the archive is extracted into a folder
            other than the root '/'. Such a folder is synced to IndexedDB, so
