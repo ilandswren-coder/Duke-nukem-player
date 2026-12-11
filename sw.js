@@ -3,7 +3,7 @@
    which is what Chrome requires before it will offer Install /
    Add to Home screen. It also keeps the player shell available
    offline after the first visit. */
-var CACHE = 'neon-city-player-v2';
+var CACHE = 'neon-city-player-v3';
 
 function shellUrls() {
   return [
@@ -12,7 +12,12 @@ function shellUrls() {
     new URL('assets/icon-192.png', self.location.href).href,
     new URL('assets/icon-512.png', self.location.href).href,
     new URL('assets/icon-512-maskable.png', self.location.href).href,
-    new URL('assets/apple-touch-icon.png', self.location.href).href
+    new URL('assets/apple-touch-icon.png', self.location.href).href,
+    /* The DOSBox engine ships with the app now — cache it on install so
+       Add-a-game (DOS) works offline after the first visit. */
+    new URL('dosbox/js-dos.js', self.location.href).href,
+    new URL('dosbox/wdosbox.js', self.location.href).href,
+    new URL('dosbox/wdosbox.wasm.js', self.location.href).href
   ];
 }
 
@@ -53,9 +58,8 @@ self.addEventListener('fetch', function (event) {
     return;
   }
   /* Everything else: cache first, then network (and remember it).
-     Cross-origin files are remembered too — that's what saves the
-     DOSBox engine (js-dos, loaded from its CDN) after its first
-     download, so Add-a-game mode stops needing the connection. */
+     The DOSBox engine is pre-cached from the app's own files above; this
+     still catches anything else loaded at runtime. */
   event.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;

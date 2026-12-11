@@ -292,7 +292,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.5;text-
       </ol>
       <p><strong>On iPhone (Safari):</strong> tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</p>
       <p>Once installed it gets its own home-screen icon and opens fullscreen with no browser bars — connect your controller (Bluetooth or a plug-in one like Backbone) and play. Best held sideways, in landscape.</p>
-      <p><strong>Playing offline:</strong> once this page has loaded once, the built-in Neon City game is saved on your phone and plays with no connection at all. The <strong>Add a game (DOS)</strong> mode is different — the first time you use it, it needs internet to load the DOSBox engine (js-dos) from its CDN. Your game zips are read straight from your phone every time: they're never uploaded, and there's nothing to re-download.</p>
+      <p><strong>Playing offline:</strong> once this page has loaded once, the built-in Neon City game is saved on your phone and plays with no connection at all. The <strong>Add a game (DOS)</strong> mode uses the same trick now — the DOSBox engine (js-dos) ships inside the app itself, not from someone else's server, so after the page has loaded once it works offline too. Your game zips are read straight from your phone every time: they're never uploaded, and there's nothing to re-download.</p>
     </div>
   </div>
 
@@ -1357,7 +1357,18 @@ function saveGameToLibrary(file, exeName, displayName){
         req.onerror=function(){ rej(req.error||new Error('Could not save the game.')); };
       }catch(e){ rej(e); }
     });
-  }).then(function(){ renderLibrary(); }).catch(function(e){ console.warn('Game library save failed:',e); });
+  }).then(function(){ renderLibrary(); }).catch(function(e){
+    console.warn('Game library save failed:',e);
+    /* A silent failure here looks like a broken Play button days later. Say it now, plainly. */
+    var note=document.getElementById('libraryNote');
+    if(note){
+      var full=(e&&e.name==='QuotaExceededError')||(e&&e.name==='NS_ERROR_DOM_QUOTA_REACHED');
+      note.textContent='This game is playing, but it could not be saved to your library: '+(full
+        ? 'this browser says its storage is full'
+        : 'the browser refused it ('+((e&&e.name)?e.name:'unknown reason')+')')+
+        '. The game still runs right now \u2014 to keep it, remove older games in this list to free space, then load it again.';
+    }
+  });
 }
 function loadLibraryGames(){
   return openLibraryDb().then(function(db){
@@ -1443,8 +1454,16 @@ var currentDosFs=null; /* DosFS for the running DOS game - used to force a save 
 var currentDosSlug='', currentDosDisplayName='', lastDosSyncAt=0, saveCheckShown=false; /* last loaded DOS game, for Check saves */
 var JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 var ZIPJS_URL='https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip.min.js';
-var JSDOS_URL='https://js-dos.com/6.22/current/js-dos.js';
-var JSDOS_WDOSBOX_URL='https://js-dos.com/6.22/current/wdosbox.js';
+/* js-dos 6.22 is self-hosted in ./dosbox/ (js-dos.js + wdosbox.js + wdosbox.wasm.js).
+   js-dos compiles the DOSBox engine from wdosboxUrl by swapping '.js' for '.wasm.js',
+   so the wasm file must sit next to wdosbox.js with exactly that name. The old
+   js-dos.com CDN was a single point of failure for the whole DOS mode; these files
+   ship with the app and the service worker caches them for offline play. The tiny
+   zip readers stay on their CDNs (small, popular, version-pinned). Only the
+   no-WebAssembly fallback path (dosbox-emterp.js, ~6MB, for browsers without WASM)
+   still points at the CDN — no browser that runs this app uses it. */
+var JSDOS_URL='dosbox/js-dos.js';
+var JSDOS_WDOSBOX_URL='dosbox/wdosbox.js';
 function loadScriptOnce(src){
   return new Promise(function(res,rej){
     if(document.querySelector('script[src="'+src+'"]')){ res(); return; }
@@ -1586,8 +1605,10 @@ async function loadDosFile(f){
       if(!outerExe) throw new Error('No game program (.EXE, .BAT or .COM) was found inside \u201c'+f.name+'\u201d.');
       var rawUrl=URL.createObjectURL(f);
       var slug0=dosSlug(f.name);
-      await startDosGame(st, f.name, rawUrl, cmdsForExe(outerExe, slug0),
-        'Running \u201c'+f.name+'\u201d ('+dosBase(outerExe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slug0);
+      try{
+        await startDosGame(st, f.name, rawUrl, cmdsForExe(outerExe, slug0),
+          'Running \u201c'+f.name+'\u201d ('+dosBase(outerExe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slug0);
+      }finally{ URL.revokeObjectURL(rawUrl); } /* blob no longer needed once extraction finished */
       await saveGameToLibrary(f, dosBase(outerExe), friendlyDosName(f.name, dosBase(outerExe)));
       return;
     }
@@ -1605,8 +1626,10 @@ async function loadDosFile(f){
       var blob=await out.generateAsync({type:'blob'});
       var url=URL.createObjectURL(blob);
       var slugA=dosSlug(f.name);
-      await startDosGame(st, f.name, url, cmdsForExe(exe, slugA),
-        'Running \u201c'+f.name+'\u201d ('+dosBase(exe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slugA);
+      try{
+        await startDosGame(st, f.name, url, cmdsForExe(exe, slugA),
+          'Running \u201c'+f.name+'\u201d ('+dosBase(exe)+') in DOSBox \u2014 it replaced whatever was loaded before.', slugA);
+      }finally{ URL.revokeObjectURL(url); } /* blob no longer needed once extraction finished */
       await saveGameToLibrary(f, dosBase(exe), friendlyDosName(f.name, dosBase(exe)));
       return;
     }
@@ -1635,8 +1658,10 @@ async function loadDosFile(f){
         : 'PKUNZIP.EXE -o '+dosBase(nestedName)+' '+sub+'\\';
       var slugB=dosSlug(f.name);
       var cmds=['-c','cd '+slugB,'-c',unpackCmd,'-c','cd '+sub,'-c',dosBase(innerExe)];
-      await startDosGame(st, f.name, rawUrl2, cmds,
-        'Found '+dosBase(innerExe)+' inside '+dosBase(nestedName)+' \u2014 unpacking it in DOSBox and running it. It replaced whatever was loaded before.', slugB);
+      try{
+        await startDosGame(st, f.name, rawUrl2, cmds,
+          'Found '+dosBase(innerExe)+' inside '+dosBase(nestedName)+' \u2014 unpacking it in DOSBox and running it. It replaced whatever was loaded before.', slugB);
+      }finally{ URL.revokeObjectURL(rawUrl2); } /* blob no longer needed once extraction finished */
       await saveGameToLibrary(f, dosBase(innerExe), friendlyDosName(f.name, dosBase(innerExe)));
       return;
     }
